@@ -149,6 +149,12 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Próg niskiego stanu magazynowego
 LOW_STOCK_THRESHOLD = 5
 
+# ========================
+# Logowanie użytkownika
+# ========================
+LOGIN_URL = '/accounts/login/'
+LOGIN_REDIRECT_URL = '/'
+
 
 # ========================
 # Ścieżki plikowe (z .env)

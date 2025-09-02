@@ -5,6 +5,7 @@ import os
 from decimal import Decimal, InvalidOperation
 
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import transaction
 
@@ -30,6 +31,7 @@ def _clean_decimal(value_str):
         return Decimal('0.00')
 
 
+@login_required
 def import_csv_view(request):
     # Jeśli metoda to POST, oznacza to, że formularz został wysłany
     if request.method == 'POST':
@@ -100,6 +102,7 @@ def import_csv_view(request):
 from django.db.models import Q # Potrzebne do złożonych zapytań (wyszukiwarka)
 
 
+@login_required
 def variant_list_view(request):
     sort_by = request.GET.get('sort', 'name')
     direction = request.GET.get('dir', 'asc')
@@ -138,6 +141,7 @@ def variant_list_view(request):
     return render(request, 'products/variant_list.html', context)
 
 
+@login_required
 def inventory_management_view(request):
     if request.method == 'POST':
         # Iterujemy po wszystkich danych wysłanych w formularzu
@@ -166,6 +170,7 @@ def inventory_management_view(request):
     }
     return render(request, 'products/inventory_management.html', context)
 
+@login_required
 def product_variants_view(request, product_id):
     product = Product.objects.get(pk=product_id)
     variants = Variant.objects.filter(product_id=product_id)
@@ -175,6 +180,7 @@ def product_variants_view(request, product_id):
     }
     return render(request, 'products/_variant_rows.html', context)
 
+@login_required
 def variant_detail_view(request, pk):
     """
     Widok wywoływany przez HTMX. Zwraca kartę ze szczegółami
@@ -183,6 +189,7 @@ def variant_detail_view(request, pk):
     variant = get_object_or_404(Variant, pk=pk)
     return render(request, 'products/_variant_details.html', {'variant': variant})
 
+@login_required
 def variant_update_view(request, pk):
     variant = get_object_or_404(Variant, pk=pk)
     if request.method == 'POST':
@@ -199,6 +206,7 @@ def variant_update_view(request, pk):
     }
     return render(request, 'products/variant_form.html', context)
 
+@login_required
 def variant_delete_view(request, pk):
     variant = get_object_or_404(Variant, pk=pk)
     if request.method == 'POST':
@@ -210,6 +218,7 @@ def variant_delete_view(request, pk):
     }
     return render(request, 'products/variant_confirm_delete.html', context)
 
+@login_required
 def variant_create_view(request, product_id):
     product = get_object_or_404(Product, pk=product_id)
     if request.method == 'POST':
@@ -233,6 +242,7 @@ def variant_create_view(request, product_id):
     # Użyjemy tego samego szablonu co do edycji
     return render(request, 'products/variant_form.html', context)
 
+@login_required
 def product_create_view(request):
     if request.method == 'POST':
         form = ProductForm(request.POST)
@@ -243,6 +253,7 @@ def product_create_view(request):
         form = ProductForm()
     return render(request, 'products/product_form.html', {'form': form})
 
+@login_required
 def product_update_view(request, pk):
     product = get_object_or_404(Product, pk=pk)
     if request.method == 'POST':
