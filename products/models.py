@@ -47,6 +47,13 @@ class Variant(models.Model):
     percent_wholesale = models.DecimalField(max_digits=5, decimal_places=2, default=0.00, verbose_name="% Wholesale")
     percent_dropship = models.DecimalField(max_digits=5, decimal_places=2, default=0.00, verbose_name="% Dropship")
 
+    # Ceny wynikowe dla kanałów sprzedaży
+    wholesale_sale_net = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Sprzedaż Wholesale Netto")
+    dropship_sale_net = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Sprzedaż Dropship Netto")
+    wholesale_sale_gross = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Sprzedaż Wholesale Brutto")
+    dropship_sale_gross = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Sprzedaż Dropship Brutto")
+    profit_net = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Zysk Netto")
+
     history = HistoricalRecords()  # <-- Rejestracja historii
 
     def __str__(self):

@@ -16,12 +16,21 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from django.http import HttpResponseRedirect
+from django.urls import reverse
+
+def root_redirect(request):
+    if not request.user.is_authenticated:
+        from django.contrib.auth.views import redirect_to_login
+        return redirect_to_login(request.get_full_path())
+    return HttpResponseRedirect(reverse('dashboard:main'))
 
 urlpatterns = [
-    path('', include('dashboard.urls', namespace='dashboard')),
+    path('', root_redirect, name='root'),
     path('sales/', include('sales.urls', namespace='sales')),
     path('admin/', admin.site.urls),
     path('products/', include('products.urls', namespace='products')),
     path('clients/', include('clients.urls', namespace='clients')),
     path('accounts/', include('django.contrib.auth.urls')),
+    path('dashboard/', include('dashboard.urls', namespace='dashboard')),
 ]

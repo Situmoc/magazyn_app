@@ -6,6 +6,7 @@ app_name = 'products'  # Dobra praktyka: przestrzeń nazw dla URLi
 
 urlpatterns = [
     path('', views.variant_list_view, name='variant_list'),
+    path('product/<int:pk>/row/', views.product_row_view, name='product_row'),
     path('product/<int:product_id>/variants/', views.product_variants_view, name='product_variants'),
     path('variant/<str:pk>/details/', views.variant_detail_view, name='variant_detail'),
     path('product/new/', views.product_create_view, name='product_create'),

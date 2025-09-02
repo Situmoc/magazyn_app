@@ -85,6 +85,11 @@ def import_csv_view(request):
                             'sale_price_gross': _clean_decimal(column[11]),
                             'percent_wholesale': _clean_decimal(column[12]),
                             'percent_dropship': _clean_decimal(column[13]),
+                            'wholesale_sale_net': _clean_decimal(column[14]) if len(column) > 14 else _clean_decimal('0'),
+                            'dropship_sale_net': _clean_decimal(column[15]) if len(column) > 15 else _clean_decimal('0'),
+                            'wholesale_sale_gross': _clean_decimal(column[16]) if len(column) > 16 else _clean_decimal('0'),
+                            'dropship_sale_gross': _clean_decimal(column[17]) if len(column) > 17 else _clean_decimal('0'),
+                            'profit_net': _clean_decimal(column[18]) if len(column) > 18 else _clean_decimal('0'),
                         }
                     )
             
@@ -104,40 +109,49 @@ from django.db.models import Q # Potrzebne do złożonych zapytań (wyszukiwarka
 
 @login_required
 def variant_list_view(request):
-    sort_by = request.GET.get('sort', 'name')
+    from django.core.paginator import Paginator
+    from django.db.models import Sum, Q, IntegerField, Case, When, Value
+    from django.db.models.functions import Cast, Coalesce
+
+    q = request.GET.get('q', '').strip()
+    sort = request.GET.get('sort', 'name')
     direction = request.GET.get('dir', 'asc')
-    
-    allowed_sort_fields = ['name', 'product_id', 'manufacturer_code']
-    if sort_by not in allowed_sort_fields:
-        sort_by = 'name'
 
-    ordering = f'-{sort_by}' if direction == 'desc' else sort_by
-    query = request.GET.get('q', '') 
-    
-    products = Product.objects.all().order_by(ordering)
+    qs = Product.objects.annotate(
+        # total_stock: suma stanów, NULL -> 0
+        total_stock=Coalesce(Sum('variants__stock'), Value(0)),
+        # product_id_int: numeryczna wersja ID (dla sortowania po liczbie)
+        product_id_int=Case(
+            When(product_id__regex=r'^\d+$', then=Cast('product_id', IntegerField())),
+            default=Value(0),
+            output_field=IntegerField(),
+        ),
+    )
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(product_id__icontains=q))
+    order_fields = []
+    if sort == 'id':
+        order_fields = ['product_id_int', 'name']
+    elif sort == 'stock':
+        order_fields = ['total_stock', 'name']
+    else:
+        order_fields = ['name', 'product_id_int']
 
-    if query:
-        products = products.filter(
-            Q(name__icontains=query) |
-            Q(variants__name__icontains=query) |
-            Q(variants__sku__icontains=query) |
-            Q(variants__gtin_ean__icontains=query)
-        ).distinct()
+    # Zastosuj kierunek do pierwszego pola, pozostałe jako stabilne tie-breakery rosnąco
+    first = order_fields[0]
+    if direction == 'desc':
+        first = f'-{first}'
+    qs = qs.order_by(first, *order_fields[1:])
 
-    context = {
-        'products': products,
-        'query': query,
-        'current_sort': sort_by,
-        'current_dir': direction,
-    }
+    paginator = Paginator(qs, 100)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
 
-    # --- NOWA, INTELIGENTNA LOGIKA ---
-    # Sprawdzamy, czy żądanie przyszło od HTMX (HTMX zawsze wysyła nagłówek 'HX-Request')
-    if 'HX-Request' in request.headers:
-        # Jeśli tak, renderuj tylko "mini-szablon" z samą tabelą
-        return render(request, 'products/_product_table.html', context)
-    
-    # W przeciwnym razie (normalne wejście na stronę), renderuj cały szablon
+    context = { 'page_obj': page_obj, 'query': q, 'sort': sort, 'dir': direction }
+
+    if 'HX-Request' in request.headers and request.headers.get('HX-Target') == 'product-list-container':
+        return render(request, 'products/_product_list.html', context)
+
     return render(request, 'products/variant_list.html', context)
 
 
@@ -172,13 +186,25 @@ def inventory_management_view(request):
 
 @login_required
 def product_variants_view(request, product_id):
-    product = Product.objects.get(pk=product_id)
+    from django.db.models import Sum
+    product = Product.objects.filter(pk=product_id).annotate(total_stock=Sum('variants__stock')).first()
     variants = Variant.objects.filter(product_id=product_id)
     context = {
         'product': product, # <-- DODAJEMY PRODUKT DO KONTEKSTU
         'variants': variants
     }
     return render(request, 'products/_variant_rows.html', context)
+
+@login_required
+def product_row_view(request, pk):
+    from django.db.models import Sum
+    product = (
+        Product.objects
+        .filter(pk=pk)
+        .annotate(total_stock=Sum('variants__stock'))
+        .first()
+    )
+    return render(request, 'products/_product_row.html', { 'product': product })
 
 @login_required
 def variant_detail_view(request, pk):

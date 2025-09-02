@@ -1,0 +1,38 @@
+{% comment %}Partial: lista produktów z paginacją (100/s), używany przez HTMX live-search{% endcomment %}
+<table class="table table-hover mb-0">
+  <thead>
+    <tr>
+    <th style="width: 80px; cursor: pointer;"
+      hx-get="?sort=id&dir={% if sort == 'id' and dir == 'asc' %}desc{% else %}asc{% endif %}&q={{ query }}"
+          hx-target="#product-list-container" hx-swap="innerHTML">ID
+      </th>
+      <th style="cursor: pointer;"
+      hx-get="?sort=name&dir={% if sort == 'name' and dir == 'asc' %}desc{% else %}asc{% endif %}&q={{ query }}"
+          hx-target="#product-list-container" hx-swap="innerHTML">Nazwa Produktu
+      </th>
+      <th style="width: 160px; cursor: pointer;"
+      hx-get="?sort=stock&dir={% if sort == 'stock' and dir == 'asc' %}desc{% else %}asc{% endif %}&q={{ query }}"
+          hx-target="#product-list-container" hx-swap="innerHTML">Stan magazynowy
+      </th>
+    </tr>
+  </thead>
+  {% for product in page_obj %}
+    {% include 'products/_product_row.html' with product=product %}
+  {% empty %}
+  <tbody>
+    <tr><td colspan="3" class="text-center py-4 text-muted">Brak produktów.</td></tr>
+  </tbody>
+  {% endfor %}
+</table>
+
+<div class="p-2 border-top d-flex justify-content-between align-items-center bg-light">
+  <div class="small text-muted">Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</div>
+  <div>
+    {% if page_obj.has_previous %}
+      <a hx-get="?page={{ page_obj.previous_page_number }}&q={{ query }}&sort={{ sort|default:'name' }}&dir={{ dir|default:'asc' }}" hx-target="#product-list-container" hx-swap="innerHTML" class="btn btn-sm btn-outline-secondary">Poprzednia</a>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <a hx-get="?page={{ page_obj.next_page_number }}&q={{ query }}&sort={{ sort|default:'name' }}&dir={{ dir|default:'asc' }}" hx-target="#product-list-container" hx-swap="innerHTML" class="btn btn-sm btn-outline-secondary ms-2">Następna</a>
+    {% endif %}
+  </div>
+</div>
