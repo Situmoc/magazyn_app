@@ -148,3 +148,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Próg niskiego stanu magazynowego
 LOW_STOCK_THRESHOLD = 5
+
+
+# ========================
+# Ścieżki plikowe (z .env)
+# ========================
+
+# Katalogi robocze wykorzystywane przez aplikację. Można je nadpisać w .env
+QUOTES_DIR = os.getenv("QUOTES_DIR", str(BASE_DIR / "Wyceny"))
+INVOICES_DIR = os.getenv("INVOICES_DIR", str(BASE_DIR / "Faktury"))
+BACKUPS_DIR = os.getenv("BACKUPS_DIR", str(BASE_DIR / "Backups"))

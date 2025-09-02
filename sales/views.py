@@ -54,9 +54,8 @@ def quote_create(request):
 def generate_quote_pdf(request, pk):
     quote = get_object_or_404(Quote, pk=pk)
     
-    # Zdefiniuj ścieżkę do folderu z wycenami (zgodnie ze specyfikacją)
-    # W przyszłości można to przenieść do ustawień
-    quotes_dir = os.path.join('E:', 'Wyceny') 
+    # Ścieżka do folderu z wycenami z ustawień (konfigurowalna przez .env)
+    quotes_dir = getattr(settings, 'QUOTES_DIR', os.path.join(settings.BASE_DIR, 'Wyceny'))
     
     # Utwórz foldery YYYY/MM, jeśli nie istnieją
     today = datetime.today()

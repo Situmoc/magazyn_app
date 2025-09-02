@@ -6,7 +6,10 @@ from django.conf import settings
 from django.apps import apps
 
 # Ścieżka do folderu z backupami z Twojej specyfikacji
-BACKUP_DIR = "E:\\Backups"
+# Katalog backupów z ustawień (konfigurowalny przez .env), domyślnie ./Backups w katalogu projektu
+BACKUP_DIR = getattr(settings, 'BACKUPS_DIR', None) or (
+    str(getattr(settings, 'BASE_DIR', '.')) + os.sep + 'Backups'
+)
 
 def backup_database():
     """
