@@ -1,0 +1,27 @@
+<h1>Wycena #{{ quote.pk }}</h1>
+
+<a href="{% url 'sales:generate_quote_pdf' quote.pk %}" target="_blank" style="padding: 10px; background-color: #007bff; color: white; text-decoration: none;">
+    Generuj PDF
+</a>
+
+<a href="{% url 'sales:convert_quote_to_order' quote.pk %}" style="padding: 10px; background-color: #28a745; color: white; text-decoration: none; margin-left: 10px;">
+    Przekształć w Zamówienie
+</a>
+
+<p><strong>Klient:</strong> {{ quote.client.name }}</p>
+<p><strong>Data:</strong> {{ quote.created_at|date:"Y-m-d" }}</p>
+
+<h3>Pozycje:</h3>
+<table border="1" cellpadding="5" cellspacing="0">
+    <thead><tr><th>Produkt</th><th>Ilość</th><th>Cena netto</th><th>VAT</th></tr></thead>
+    <tbody>
+    {% for item in quote.items.all %}
+        <tr>
+            <td>{{ item.variant.product.name }} - {{ item.variant.name }}</td>
+            <td>{{ item.quantity }}</td>
+            <td>{{ item.unit_price_net }} zł</td>
+            <td>{{ item.vat_rate }}%</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Potwierdź Usunięcie - Magazyn App{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">Potwierdzenie usunięcia</h1>
+<p class="fs-5">Czy na pewno chcesz trwale usunąć wariant: <strong>{{ variant.name }}</strong>?</p>
+<p class="text-muted">Ta operacja jest nieodwracalna.</p>
+
+<form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Tak, usuń</button>
+    <a href="{% url 'products:variant_list' %}" class="btn btn-secondary">Nie, wróć</a>
+</form>
+{% endblock %}

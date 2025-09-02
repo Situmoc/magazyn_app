@@ -1,0 +1,202 @@
+# sales/views.py
+import pdfkit
+import os
+from datetime import datetime
+from datetime import date
+from django.contrib import messages
+from django.conf import settings
+from django.http import HttpResponse
+from django.template.loader import render_to_string
+from django.shortcuts import render, redirect, get_object_or_404
+from django.db import transaction
+from .models import Quote, Order, OrderItem
+from .forms import QuoteForm, QuoteItemFormSet
+from clients.models import Client
+
+def quote_list(request):
+    quotes = Quote.objects.all().order_by('-created_at')
+    return render(request, 'sales/quote_list.html', {'quotes': quotes})
+
+def quote_detail(request, pk):
+    quote = get_object_or_404(Quote, pk=pk)
+    return render(request, 'sales/quote_detail.html', {'quote': quote})
+
+def quote_create(request):
+    if request.method == 'POST':
+        form = QuoteForm(request.POST)
+        item_formset = QuoteItemFormSet(request.POST)
+        
+        if form.is_valid() and item_formset.is_valid():
+            try:
+                # Używamy transakcji, aby zapewnić spójność danych
+                with transaction.atomic():
+                    # Najpierw zapisujemy główny obiekt wyceny
+                    quote = form.save()
+                    
+                    # Przypisujemy pozycje do zapisanej wyceny
+                    item_formset.instance = quote
+                    item_formset.save()
+                    
+                return redirect('sales:quote_detail', pk=quote.pk)
+            except Exception as e:
+                # Tutaj można dodać logowanie błędu
+                print(e) # Proste logowanie do konsoli
+    else:
+        form = QuoteForm()
+        item_formset = QuoteItemFormSet()
+
+    context = {
+        'form': form,
+        'item_formset': item_formset
+    }
+    return render(request, 'sales/quote_form.html', context)
+
+def generate_quote_pdf(request, pk):
+    quote = get_object_or_404(Quote, pk=pk)
+    
+    # Zdefiniuj ścieżkę do folderu z wycenami (zgodnie ze specyfikacją)
+    # W przyszłości można to przenieść do ustawień
+    quotes_dir = os.path.join('E:', 'Wyceny') 
+    
+    # Utwórz foldery YYYY/MM, jeśli nie istnieją
+    today = datetime.today()
+    year_month_dir = os.path.join(quotes_dir, today.strftime('%Y'), today.strftime('%m'))
+    os.makedirs(year_month_dir, exist_ok=True)
+    
+    # Zbuduj nazwę pliku
+    filename = f"Q-{today.strftime('%Y%m%d')}-{quote.pk}.pdf"
+    filepath = os.path.join(year_month_dir, filename)
+    
+    # Zbuduj absolutną ścieżkę do pliku logo
+    # Używamy settings.BASE_DIR, aby mieć pewność, że ścieżka jest poprawna
+    logo_path = os.path.join(settings.BASE_DIR, 'static', 'img', 'logo.png')
+    
+    context = {
+        'quote': quote,
+        'logo_path': logo_path
+    }
+    
+    # Renderuj szablon HTML do stringa
+    html_string = render_to_string('sales/quote_pdf_template.html', context)
+    
+    # Opcje dla wkhtmltopdf
+    options = {
+        'encoding': "UTF-8",
+        'enable-local-file-access': None # Ważne, aby pozwolić na dostęp do lokalnych plików (logo)
+    }
+    
+    # Wygeneruj PDF z HTML i zapisz go do pliku
+    pdfkit.from_string(html_string, filepath, options=options)
+    
+    # Zwróć prostą odpowiedź HTTP, informującą o sukcesie
+    return HttpResponse(f"PDF został pomyślnie wygenerowany i zapisany w: {filepath}")
+
+def convert_quote_to_order(request, pk):
+    quote = get_object_or_404(Quote, pk=pk)
+    
+    # Używamy transakcji, aby cała operacja była atomowa
+    with transaction.atomic():
+        # 1. Stwórz nowy obiekt Zamówienia
+        new_order = Order.objects.create(
+            client=quote.client,
+            quote=quote,
+            order_date=date.today(), # Ustawiamy dzisiejszą datę
+            # Domyślnie status to 'draft' (szkic)
+        )
+        
+        # 2. Skopiuj wszystkie pozycje z wyceny do nowego zamówienia
+        for item in quote.items.all():
+            OrderItem.objects.create(
+                order=new_order,
+                variant=item.variant,
+                quantity=item.quantity,
+                unit_price_net=item.unit_price_net,
+                vat_rate=item.vat_rate
+            )
+    
+    # 3. Przekieruj użytkownika do szczegółów nowego zamówienia
+    return redirect('sales:order_detail', pk=new_order.pk)
+
+def order_list(request):
+    orders = Order.objects.all().order_by('-created_at')
+    return render(request, 'sales/order_list.html', {'orders': orders})
+
+def order_detail(request, pk):
+    order = get_object_or_404(Order, pk=pk)
+    
+    if request.method == 'POST':
+        new_status = request.POST.get('status')
+        if new_status in [choice[0] for choice in Order.STATUS_CHOICES]:
+            old_status = order.status
+            order.status = new_status
+            
+            # --- KLUCZOWA LOGIKA RUCHÓW MAGAZYNOWYCH ---
+            # Zdejmujemy ze stanu TYLKO RAZ, gdy status zmienia się NA "w produkcji"
+            # z wcześniejszego statusu (np. szkic lub potwierdzone).
+            if new_status == 'in_production' and old_status != 'in_production':
+                try:
+                    with transaction.atomic():
+                        for item in order.items.all():
+                            variant = item.variant
+                            if variant.stock < item.quantity:
+                                # Jeśli brakuje towaru, rzucamy błąd, a transakcja zostanie cofnięta
+                                raise Exception(f"Niewystarczający stan magazynowy dla {variant.name}. Brakuje {item.quantity - variant.stock} szt.")
+                            
+                            variant.stock -= item.quantity
+                            variant.save()
+                    
+                    order.save()
+                    messages.success(request, f"Status zmieniony. Stany magazynowe zostały zaktualizowane.")
+                except Exception as e:
+                    messages.error(request, f"Błąd: {e}")
+            else:
+                order.save()
+                messages.success(request, "Status został zmieniony.")
+
+            return redirect('sales:order_detail', pk=order.pk)
+
+    return render(request, 'sales/order_detail.html', {'order': order})
+
+
+def client_quotes_view(request, client_id):
+    """
+    Widok HTMX zwracający listę wycen dla danego klienta.
+    """
+    client = get_object_or_404(Client, pk=client_id)
+    quotes = Quote.objects.filter(client=client).order_by('-created_at')
+    return render(request, 'sales/_client_quotes.html', {'client': client, 'quotes': quotes})
+
+
+def quote_create_for_client_view(request, client_id):
+    client = get_object_or_404(Client, pk=client_id)
+    
+    if request.method == 'POST':
+        form = QuoteForm(request.POST)
+        item_formset = QuoteItemFormSet(request.POST)
+        
+        if form.is_valid() and item_formset.is_valid():
+            quote = form.save(commit=False)
+            quote.client = client
+            quote.save()
+            item_formset.instance = quote
+            item_formset.save()
+            
+            # Zwróć pustą odpowiedź z nagłówkiem, który wywoła zdarzenie w przeglądarce
+            response = HttpResponse(status=204)
+            response['HX-Trigger'] = 'quote-saved'
+            return response
+        # Jeśli formularz jest NIEPOPRAWNY, zwróć go ponownie z błędami
+        # To naprawi problem z niemożnością zapisania drugiej wyceny
+        else:
+            context = {'form': form, 'item_formset': item_formset, 'client': client}
+            return render(request, 'sales/_quote_form_modal.html', context)
+    else:
+        form = QuoteForm(initial={'client': client})
+        item_formset = QuoteItemFormSet()
+
+    context = {
+        'form': form,
+        'item_formset': item_formset,
+        'client': client
+    }
+    return render(request, 'sales/_quote_form_modal.html', context)

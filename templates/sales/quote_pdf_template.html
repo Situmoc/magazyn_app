@@ -1,0 +1,122 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Wycena #{{ quote.pk }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 1.5cm;
+        }
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            font-size: 11pt;
+            color: #333;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #008080; /* Turkusowy */
+            padding-bottom: 10px;
+        }
+        .header img {
+            max-width: 200px;
+            max-height: 80px;
+        }
+        .header-info {
+            text-align: right;
+        }
+        h1 {
+            color: #000080; /* Indygo */
+            font-size: 24pt;
+            margin-top: 40px;
+        }
+        .client-info {
+            margin-top: 30px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            width: 50%;
+        }
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 30px;
+        }
+        .items-table th, .items-table td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: left;
+        }
+        .items-table th {
+            background-color: #f2f2f2;
+        }
+        .text-right {
+            text-align: right;
+        }
+        /* STYLOWANIE ZNAKU WODNEGO */
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            opacity: 0.15; /* 15% opacity */
+            z-index: -1000;
+            pointer-events: none;
+        }
+        .watermark img {
+            max-width: 500px;
+        }
+    </style>
+</head>
+<body>
+    <!-- ZNAK WODNY -->
+    <div class="watermark">
+        <!-- Używamy tej samej ścieżki do logo, co w nagłówku -->
+        <img src="{{ logo_path }}" alt="Watermark">
+    </div>
+
+    <div class="header">
+        <!-- LOGO -->
+        <!-- Ważne: ścieżka musi być absolutna, aby wkhtmltopdf ją znalazł -->
+        <img src="{{ logo_path }}" alt="Logo Firmy">
+        <div class="header-info">
+            <strong>Wycena Numer:</strong> Q-{{ quote.created_at|date:"Ymd" }}-{{ quote.pk }}<br>
+            <strong>Data wystawienia:</strong> {{ quote.created_at|date:"Y-m-d" }}
+        </div>
+    </div>
+
+    <h1>Wycena</h1>
+
+    <div class="client-info">
+        <strong>Dla:</strong><br>
+        {{ quote.client.name }}<br>
+        {{ quote.client.address|linebreaksbr }}<br>
+        NIP: {{ quote.client.nip }}
+    </div>
+
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th>Lp.</th>
+                <th>Nazwa produktu</th>
+                <th class="text-right">Ilość</th>
+                <th class="text-right">Cena netto/szt.</th>
+                <th class="text-right">Wartość netto</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in quote.items.all %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ item.variant.product.name }} - {{ item.variant.name }}</td>
+                <td class="text-right">{{ item.quantity }}</td>
+                <td class="text-right">{{ item.unit_price_net|floatformat:2 }} zł</td>
+                <td class="text-right">{{ item.line_total_net|floatformat:2 }} zł</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}{% if product %}Edycja Produktu{% else %}Nowy Produkt{% endif %}{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">{% if product %}Edytuj Produkt{% else %}Dodaj Nowy Produkt{% endif %}</h1>
+
+<div class="card">
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn btn-success">Zapisz</button>
+            <a href="{% url 'products:variant_list' %}" class="btn btn-secondary">Anuluj</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

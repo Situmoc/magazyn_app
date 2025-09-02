@@ -1,0 +1,27 @@
+<!-- templates/products/_variant_rows.html -->
+<tbody x-data="{ open: true, loaded: true }">
+    <tr style="cursor: pointer; background-color: #f8f9fa;" @click="open = !open">
+        <td><span x-show="!open">▶</span><span x-show="open">▼</span></td>
+        <td colspan="6"><strong>{{ product.name }}</strong></td>
+        <!-- PRZYCISK DODAWANIA NOWEGO WARIANTU -->
+        <td class="text-end">
+            <a href="{% url 'products:variant_create' product.pk %}" class="btn btn-sm btn-success" title="Dodaj nowy wariant">
+                <i class="bi bi-plus-lg"></i>
+            </a>
+        </td>
+    </tr>
+    {% for variant in variants %}
+    <tr x-show="open" class="variant-row" style="cursor: pointer;">
+        <td></td>
+        <td colspan="2" hx-get="{% url 'products:variant_detail' variant.pk %}" hx-target="#variant-details-container">{{ variant.name }}</td>
+        <td hx-get="{% url 'products:variant_detail' variant.pk %}" hx-target="#variant-details-container">{{ variant.sku }}</td>
+        <td hx-get="{% url 'products:variant_detail' variant.pk %}" hx-target="#variant-details-container">{{ variant.sale_price_net }} zł</td>
+        <td hx-get="{% url 'products:variant_detail' variant.pk %}" hx-target="#variant-details-container">{{ variant.total_cost_net }} zł</td>
+        <td hx-get="{% url 'products:variant_detail' variant.pk %}" hx-target="#variant-details-container">{{ variant.stock }} szt.</td>
+        <td>
+            <a href="{% url 'products:variant_update' variant.pk %}" class="btn btn-sm btn-secondary" title="Edytuj"><i class="bi bi-pencil-fill"></i></a>
+            <a href="{% url 'products:variant_delete' variant.pk %}" class="btn btn-sm btn-danger" title="Usuń"><i class="bi bi-trash-fill"></i></a>
+        </td>
+    </tr>
+    {% endfor %}
+</tbody>

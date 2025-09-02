@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Import Produktów z CSV</title>
+    <!-- Prosty styl dla wyglądu -->
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; }
+        .form-group { margin-bottom: 20px; }
+        .btn { padding: 10px 15px; background-color: #007bff; color: white; border: none; cursor: pointer; }
+        .messages { list-style-type: none; padding: 0; }
+        .messages li { padding: 15px; margin-bottom: 10px; border-radius: 4px; }
+        .messages .success { background-color: #d4edda; color: #155724; }
+        .messages .error { background-color: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>Importuj produkty z pliku CSV</h1>
+
+    <!-- Pętla wyświetlająca komunikaty (o sukcesie lub błędzie) -->
+    {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+                <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    <!-- Formularz do wysyłania plików -->
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %} <!-- Zabezpieczenie Django, zawsze wymagane -->
+        <div class="form-group">
+            <label for="csv_file">Wybierz plik CSV:</label>
+            <input type="file" name="csv_file" id="csv_file" accept=".csv" required>
+        </div>
+        <button type="submit" class="btn">Importuj</button>
+    </form>
+</body>
+</html>

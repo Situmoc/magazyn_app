@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Klienci - Magazyn App{% endblock %}
+
+{% block content %}
+<style>
+    .selected-row { background-color: #cfe2ff !important; }
+</style>
+
+<div class="row">
+    <!-- LEWA KOLUMNA: LISTA KLIENTÓW -->
+    <div class="col-md-7">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>Klienci</h1>
+            <a href="{% url 'clients:client_create' %}" class="btn btn-primary">Dodaj nowego klienta</a>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="list-group" _="on click from .list-group-item add .selected-row to it then remove .selected-row from the other .list-group-item">
+                    {% for client in clients %}
+                        <a href="#" class="list-group-item list-group-item-action"
+                            hx-get="{% url 'sales:client_quotes' client.pk %}"
+                            hx-target="#client-details-container"
+                            hx-swap="innerHTML">
+                            
+                            <div class="d-flex w-100 justify-content-between">
+                                <h5 class="mb-1">{{ client.name }}</h5>
+                            </div>
+                            <p class="mb-1">NIP: {{ client.nip }}</p>
+                            <small>{{ client.email }}</small>
+                        </a>
+                    {% empty %}
+                        <p class="text-center">Brak klientów w bazie.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRAWA KOLUMNA: MIEJSCE NA WYCENY -->
+    <div class="col-md-5">
+        <div id="client-details-container" class="sticky-top" style="top: 2rem;"
+            hx-trigger="load-quotes from:body, quote-saved from:body"
+            hx-get="{% if client %}{% url 'sales:client_quotes' client.pk %}{% else %}#{% endif %}"
+            hx-swap="innerHTML">
+            
+            <div class="text-center p-5 bg-light rounded">
+                <p>Wybierz klienta z listy, aby zobaczyć jego wyceny.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Nasłuchuj na zdarzenie 'quote-saved' na całym body
+    document.body.addEventListener('quote-saved', function(event) {
+        // Znajdź element okna modalnego
+        const modalElement = document.getElementById('quoteFormModal');
+        if (modalElement) {
+            // Użyj oficjalnego API Bootstrapa, aby znaleźć instancję modala i go ukryć
+            const modal = bootstrap.Modal.getInstance(modalElement);
+            if (modal) {
+                modal.hide();
+            }
+        }
+        
+        // Znajdź kontener z listą wycen
+        const detailsContainer = document.getElementById('client-details-container');
+        if (detailsContainer) {
+            // Użyj oficjalnego API HTMX, aby odświeżyć zawartość tego kontenera
+            htmx.process(detailsContainer);
+        }
+    });
+</script>
+{% endblock %}

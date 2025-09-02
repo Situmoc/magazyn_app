@@ -1,0 +1,18 @@
+<script>
+    const form = document.getElementById('quote-form');
+    const addRowBtn = form.querySelector('#add-form-row');
+    const container = form.querySelector('#formset-container');
+    const template = document.getElementById('empty-form-template');
+    const totalFormsInput = form.querySelector('#id_items-TOTAL_FORMS');
+
+    addRowBtn.addEventListener('click', function() {
+        let formIndex = parseInt(totalFormsInput.value);
+        const newRowHTML = template.innerHTML.replace(/__prefix__/g, formIndex);
+        
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = newRowHTML;
+        
+        container.appendChild(tempDiv.firstElementChild);
+        totalFormsInput.value = formIndex + 1;
+    });
+</script>

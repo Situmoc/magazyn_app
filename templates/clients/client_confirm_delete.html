@@ -1,0 +1,7 @@
+<h1>Potwierdzenie usunięcia</h1>
+<p>Czy na pewno chcesz usunąć klienta "{{ object.name }}"?</p>
+<form method="post">
+    {% csrf_token %}
+    <button type="submit">Tak, usuń</button>
+    <a href="{% url 'clients:client_list' %}">Nie, wróć</a>
+</form>

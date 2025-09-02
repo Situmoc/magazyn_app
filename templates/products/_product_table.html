@@ -1,0 +1,51 @@
+<table class="table table-hover" _="on click from .variant-row add .selected-row to it then remove .selected-row from the other .variant-row">
+                        <!-- KROK 2: DODAJEMY ATRYBUTY HTMX DO NAGŁÓWKÓW -->
+                        <thead>
+                            <tr>
+                                <th style="width: 5%;"></th>
+                                <th colspan="2" style="cursor: pointer;"
+                                    hx-get="?sort=name&dir={% if current_sort == 'name' and current_dir == 'asc' %}desc{% else %}asc{% endif %}"
+                                    hx-target="#product-table-container"
+                                    hx-swap="innerHTML"
+                                    hx-include="#search-form"> <!-- ZMIANA: Dołącz dane z formularza wyszukiwania -->
+                                    
+                                    Nazwa Produktu / Wariantu
+                                    {% if current_sort == 'name' %}
+                                        {% if current_dir == 'asc' %}▲{% else %}▼{% endif %}
+                                    {% endif %}
+                                </th>
+                                <th>SKU</th>
+                                <th>Cena Netto</th>
+                                <th>Koszt Netto</th>
+                                <th>Stan Magazynowy</th>
+                                <th>Akcje</th>
+                            </tr>
+                        </thead>
+                        
+                        <!-- Pętla po produktach pozostaje bez zmian -->
+                        {% for product in products %}
+                        <tbody
+                            hx-get="{% url 'products:product_variants' product.pk %}"
+                            hx-trigger="click once"
+                            hx-swap="outerHTML">
+                            
+                            <tr style="cursor: pointer; background-color: #f8f9fa;">
+                                <td>▶</td>
+                                <td colspan="6"><strong>{{ product.name }}</strong></td>
+                                <td class="text-end">
+                                    <a href="{% url 'products:variant_create' product.pk %}" class="btn btn-sm btn-success" title="Dodaj nowy wariant">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        </tbody>
+                        {% empty %}
+                        <tbody>
+                            <tr>
+                                <td colspan="8" class="text-center"> <!-- Zmieniono colspan na 8 -->
+                                    Brak produktów w bazie.
+                                </td>
+                            </tr>
+                        </tbody>
+                        {% endfor %}
+                    </table>

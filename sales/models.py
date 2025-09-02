@@ -1,0 +1,91 @@
+# sales/models.py
+from django.db import models
+from clients.models import Client
+from products.models import Variant
+from decimal import Decimal
+from simple_history.models import HistoricalRecords
+
+class Quote(models.Model):
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, verbose_name="Klient")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Data utworzenia")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Data modyfikacji")
+    global_discount = models.DecimalField(max_digits=5, decimal_places=2, default=0.00, verbose_name="Rabat globalny (%)")
+    transport_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0.00, verbose_name="Koszt transportu")
+    history = HistoricalRecords()  # <-- Rejestracja historii
+
+    def __str__(self):
+        return f"Wycena #{self.pk} dla {self.client.name}"
+
+    class Meta:
+        verbose_name = "Wycena"
+        verbose_name_plural = "Wyceny"
+
+class QuoteItem(models.Model):
+    quote = models.ForeignKey(Quote, related_name='items', on_delete=models.CASCADE, verbose_name="Wycena")
+    variant = models.ForeignKey(Variant, on_delete=models.PROTECT, verbose_name="Wariant produktu")
+    quantity = models.PositiveIntegerField(default=1, verbose_name="Ilość")
+    # "Zamrażamy" cenę w momencie tworzenia wyceny
+    unit_price_net = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Cena netto/szt.")
+    vat_rate = models.DecimalField(max_digits=5, decimal_places=2, default=23.00, verbose_name="Stawka VAT (%)")
+    # Rabat per pozycja
+    discount = models.DecimalField(max_digits=5, decimal_places=2, default=0.00, verbose_name="Rabat (%)")
+    history = HistoricalRecords()  # <-- Rejestracja historii
+
+    def __str__(self):
+        return f"{self.variant.name} ({self.quantity} szt.)"
+    
+    @property
+    def line_total_net(self):
+        """Oblicza wartość netto dla tej pozycji (ilość * cena)."""
+        return self.quantity * self.unit_price_net
+
+    class Meta:
+        verbose_name = "Pozycja wyceny"
+        verbose_name_plural = "Pozycje wyceny"
+
+class Order(models.Model):
+    # Definicja możliwych statusów zamówienia
+    STATUS_CHOICES = [
+        ('draft', 'Szkic'),
+        ('confirmed', 'Potwierdzone'),
+        ('in_production', 'W Produkcji'),
+        ('ready', 'Gotowe do wysyłki'),
+        ('sent', 'Wysłane'),
+        ('invoiced', 'Zafakturowane'),
+    ]
+
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, verbose_name="Klient")
+    # Możemy powiązać zamówienie z wyceną, z której powstało
+    quote = models.OneToOneField(Quote, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Powiązana wycena")
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Data utworzenia")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft', verbose_name="Status")
+    
+    # Dodatkowe pola ze specyfikacji
+    order_date = models.DateField(verbose_name="Data zamówienia")
+    realization_date = models.DateField(null=True, blank=True, verbose_name="Termin realizacji")
+    notes = models.TextField(blank=True, verbose_name="Notatki")
+    history = HistoricalRecords()  # <-- Rejestracja historii
+
+    def __str__(self):
+        return f"Zamówienie #{self.pk} dla {self.client.name}"
+
+    class Meta:
+        verbose_name = "Zamówienie"
+        verbose_name_plural = "Zamówienia"
+
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, related_name='items', on_delete=models.CASCADE, verbose_name="Zamówienie")
+    variant = models.ForeignKey(Variant, on_delete=models.PROTECT, verbose_name="Wariant produktu")
+    quantity = models.PositiveIntegerField(default=1, verbose_name="Ilość")
+    unit_price_net = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Cena netto/szt.")
+    vat_rate = models.DecimalField(max_digits=5, decimal_places=2, default=23.00, verbose_name="Stawka VAT (%)")
+    history = HistoricalRecords()  # <-- Rejestracja historii
+
+    def __str__(self):
+        return f"{self.variant.name} ({self.quantity} szt.)"
+
+    class Meta:
+        verbose_name = "Pozycja zamówienia"
+        verbose_name_plural = "Pozycje zamówienia"

@@ -1,0 +1,28 @@
+<!-- templates/sales/_client_quotes.html -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <strong>Wyceny dla: {{ client.name }}</strong>
+        <!-- Przycisk do tworzenia nowej wyceny dla TEGO konkretnego klienta -->
+        <button type="button" class="btn btn-sm btn-primary"
+                hx-get="{% url 'sales:quote_create_for_client' client.pk %}"
+                hx-target="#modal-container"
+                hx-swap="innerHTML">
+            Nowa Wycena
+        </button>
+    </div>
+    <div class="card-body">
+        {% if quotes %}
+        <ul class="list-group list-group-flush">
+            {% for quote in quotes %}
+                <li class="list-group-item">
+                    <a href="{% url 'sales:quote_detail' quote.pk %}">
+                        Wycena #{{ quote.pk }} (z dnia: {{ quote.created_at|date:"Y-m-d" }})
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-center">Ten klient nie ma jeszcze żadnych wycen.</p>
+        {% endif %}
+    </div>
+</div>

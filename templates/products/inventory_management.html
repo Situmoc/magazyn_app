@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Zarządzanie Stanami - Magazyn App{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">Zarządzanie Stanami Magazynowymi</h1>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-success" role="alert">
+        {{ message }}
+    </div>
+    {% endfor %}
+{% endif %}
+
+<div class="card">
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Produkt</th>
+                        <th>Wariant</th>
+                        <th>SKU</th>
+                        <th class="text-end">Aktualny Stan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for variant in variants %}
+                    <tr>
+                        <td>{{ variant.product.name }}</td>
+                        <td>{{ variant.name }}</td>
+                        <td>{{ variant.sku }}</td>
+                        <td class="text-end">
+                            <input type="number" name="stock_{{ variant.pk }}" value="{{ variant.stock }}" class="form-control form-control-sm text-end" style="width: 100px; display: inline-block;" min="0">
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center">Brak produktów w bazie.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            
+            {% if variants %}
+            <div class="mt-3">
+                <button type="submit" class="btn btn-success">Zapisz wszystkie zmiany</button>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}

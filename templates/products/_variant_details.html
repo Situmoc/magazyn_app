@@ -1,0 +1,19 @@
+<!-- templates/products/_variant_details.html -->
+<div class="card">
+    <div class="card-header">
+        <strong>Szczegóły Wariantu</strong>
+    </div>
+    <div class="card-body">
+        <h5 class="card-title">{{ variant.product.name }} - {{ variant.name }}</h5>
+        <ul class="list-group list-group-flush">
+            <li class="list-group-item"><strong>ID Wariantu:</strong> {{ variant.variant_id }}</li>
+            <li class="list-group-item"><strong>SKU:</strong> {{ variant.sku }}</li>
+            <li class="list-group-item"><strong>EAN:</strong> {{ variant.gtin_ean|default:"Brak" }}</li>
+            <li class="list-group-item"><strong>Koszt Netto:</strong> {{ variant.total_cost_net }} zł</li>
+            <li class="list-group-item"><strong>Koszt Magazynowania:</strong> {{ variant.storage_cost }} zł</li>
+            <li class="list-group-item"><strong>Cena Sprzedaży Netto:</strong> {{ variant.sale_price_net }} zł</li>
+            <li class="list-group-item"><strong>Cena Sprzedaży Brutto:</strong> {{ variant.sale_price_gross }} zł</li>
+            <li class="list-group-item"><strong>Stan Magazynowy:</strong> {{ variant.stock }} szt.</li>
+        </ul>
+    </div>
+</div>
