@@ -6,6 +6,16 @@ class MaintenanceConfig(AppConfig):
     name = 'maintenance'
 
     def ready(self):
-        # Importujemy tutaj, aby uniknąć problemów z ładowaniem aplikacji
-        from . import scheduler
-        scheduler.start()
+        # Uruchamiamy scheduler tylko raz i tylko jeśli włączony w ustawieniach
+        import os
+        from django.conf import settings
+        # Start harmonogramu tylko raz przy autoreloaderze (RUN_MAIN == 'true')
+        # i tylko jeśli włączony w ustawieniach
+        if getattr(settings, 'START_SCHEDULER', True):
+            if os.environ.get('RUN_MAIN') == 'true':
+                from . import scheduler
+                try:
+                    scheduler.start()
+                except Exception as e:
+                    # Nie blokuj startu aplikacji w dev przy problemach z schedulerem
+                    print(f"Nie udało się uruchomić harmonogramu: {e}")

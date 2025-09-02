@@ -158,3 +158,9 @@ LOW_STOCK_THRESHOLD = 5
 QUOTES_DIR = os.getenv("QUOTES_DIR", str(BASE_DIR / "Wyceny"))
 INVOICES_DIR = os.getenv("INVOICES_DIR", str(BASE_DIR / "Faktury"))
 BACKUPS_DIR = os.getenv("BACKUPS_DIR", str(BASE_DIR / "Backups"))
+
+# Czy uruchamiać harmonogram zadań (APScheduler). Może być nadpisane w .env
+START_SCHEDULER = os.getenv("START_SCHEDULER", "True").lower() == "true"
+
+# Flaga sterująca uruchomieniem harmonogramu zadań (dev/prod)
+START_SCHEDULER = os.getenv("START_SCHEDULER", "true").lower() == "true"
