@@ -1,13 +1,9 @@
-{% if client %}
-    <h1>Nowa wycena dla: {{ client.name }}</h1>
-{% else %}
-    <h1>Nowa wycena</h1>
-{% endif %}
+<h1>Nowa wycena</h1>
 
 <form method="post">
     {% csrf_token %}
     
-    <h2>Dane główne</h2>
+    <h2>Dane klienta i główne</h2>
     {{ form.as_p }}
 
     <h2>Pozycje wyceny</h2>

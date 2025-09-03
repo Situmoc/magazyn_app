@@ -1,12 +1,16 @@
 # sales/models.py
 from django.db import models
-from clients.models import Client
 from products.models import Variant
 from decimal import Decimal
 from simple_history.models import HistoricalRecords
 
 class Quote(models.Model):
-    client = models.ForeignKey(Client, on_delete=models.PROTECT, verbose_name="Klient")
+    # Klient przeniesiony z oddzielnej aplikacji do pól tekstowych
+    client_name = models.CharField(max_length=255, blank=True, null=True, verbose_name="Klient - nazwa")
+    client_nip = models.CharField(max_length=20, blank=True, null=True, verbose_name="Klient - NIP")
+    client_address = models.TextField(blank=True, null=True, verbose_name="Klient - adres")
+    client_email = models.EmailField(blank=True, null=True, verbose_name="Klient - e-mail")
+    client_phone = models.CharField(max_length=50, blank=True, null=True, verbose_name="Klient - telefon")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Data utworzenia")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Data modyfikacji")
     global_discount = models.DecimalField(max_digits=5, decimal_places=2, default=0.00, verbose_name="Rabat globalny (%)")
@@ -14,7 +18,7 @@ class Quote(models.Model):
     history = HistoricalRecords()  # <-- Rejestracja historii
 
     def __str__(self):
-        return f"Wycena #{self.pk} dla {self.client.name}"
+        return f"Wycena #{self.pk} dla {self.client_name or '—'}"
 
     class Meta:
         verbose_name = "Wycena"
@@ -54,7 +58,8 @@ class Order(models.Model):
         ('invoiced', 'Zafakturowane'),
     ]
 
-    client = models.ForeignKey(Client, on_delete=models.PROTECT, verbose_name="Klient")
+    # Klient przeniesiony do pól tekstowych w zamówieniu
+    client_name = models.CharField(max_length=255, blank=True, null=True, verbose_name="Klient - nazwa")
     # Możemy powiązać zamówienie z wyceną, z której powstało
     quote = models.OneToOneField(Quote, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Powiązana wycena")
 
@@ -68,7 +73,7 @@ class Order(models.Model):
     history = HistoricalRecords()  # <-- Rejestracja historii
 
     def __str__(self):
-        return f"Zamówienie #{self.pk} dla {self.client.name}"
+        return f"Zamówienie #{self.pk} dla {self.client_name or '—'}"
 
     class Meta:
         verbose_name = "Zamówienie"

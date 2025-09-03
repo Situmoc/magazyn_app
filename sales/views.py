@@ -14,7 +14,6 @@ from .models import Quote, Order, OrderItem
 from products.models import Variant
 from django.http import JsonResponse
 from .forms import QuoteForm, QuoteItemFormSet
-from clients.models import Client
 
 @login_required
 def quote_list(request):

@@ -6,7 +6,6 @@ from django.db.models.functions import TruncDay
 from datetime import datetime, timedelta
 from sales.models import Order, OrderItem
 from products.models import Variant
-from clients.models import Client
 
 @login_required
 def dashboard_view(request):
@@ -50,13 +49,8 @@ def dashboard_view(request):
         total_sold=Sum('orderitem__quantity')
     ).order_by('-total_sold')[:5]
 
-    # Top 5 klientów (wg wydatków w tym miesiącu)
-    top_clients = Client.objects.filter(
-        order__order_date__gte=start_of_month,
-        order__status__in=['confirmed', 'in_production', 'ready', 'sent', 'invoiced']
-    ).annotate(
-        total_spent=Sum(F('order__items__quantity') * F('order__items__unit_price_net'))
-    ).order_by('-total_spent')[:5]
+    # Top 5 klientów (wyłączone – moduł Klienci usunięty)
+    top_clients = []
 
     # --- Dane do Wykresu (przychód z ostatnich 7 dni) ---
     seven_days_ago = today - timedelta(days=6)

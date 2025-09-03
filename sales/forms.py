@@ -6,10 +6,13 @@ from .models import Quote, QuoteItem
 class QuoteForm(forms.ModelForm):
     class Meta:
         model = Quote
-        fields = ['client', 'global_discount', 'transport_cost']
-        # Zmieniamy pole klienta na ukryte
+        fields = ['client_name', 'client_nip', 'client_address', 'client_email', 'client_phone', 'global_discount', 'transport_cost']
         widgets = {
-            'client': forms.HiddenInput(),
+            'client_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'client_nip': forms.TextInput(attrs={'class': 'form-control'}),
+            'client_address': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'client_email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'client_phone': forms.TextInput(attrs={'class': 'form-control'}),
             'global_discount': forms.NumberInput(attrs={'class': 'form-control'}),
             'transport_cost': forms.NumberInput(attrs={'class': 'form-control'}),
         }

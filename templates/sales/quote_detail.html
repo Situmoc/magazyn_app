@@ -8,7 +8,7 @@
     Przekształć w Zamówienie
 </a>
 
-<p><strong>Klient:</strong> {{ quote.client.name }}</p>
+<p><strong>Klient:</strong> {{ quote.client_name|default:"—" }}</p>
 <p><strong>Data:</strong> {{ quote.created_at|date:"Y-m-d" }}</p>
 
 <h3>Pozycje:</h3>

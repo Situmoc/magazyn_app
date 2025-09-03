@@ -41,7 +41,6 @@ INSTALLED_APPS = [
     "django_apscheduler",
     "dashboard.apps.DashboardConfig",
     "sales.apps.SalesConfig",
-    "clients.apps.ClientsConfig",
     "products.apps.ProductsConfig",
     "simple_history",
     "django.contrib.admin",

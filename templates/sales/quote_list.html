@@ -14,7 +14,7 @@
             {% for quote in quotes %}
                 <li class="list-group-item">
                     <a href="{% url 'sales:quote_detail' quote.pk %}">
-                        Wycena #{{ quote.pk }} dla {{ quote.client.name }} (z dnia: {{ quote.created_at|date:"Y-m-d" }})
+                        Wycena #{{ quote.pk }} dla {{ quote.client_name|default:"—" }} (z dnia: {{ quote.created_at|date:"Y-m-d" }})
                     </a>
                 </li>
             {% empty %}

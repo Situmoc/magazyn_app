@@ -11,7 +11,7 @@
             {% for order in orders %}
                 <li class="list-group-item d-flex justify-content-between align-items-center">
                     <a href="{% url 'sales:order_detail' order.pk %}">
-                        Zamówienie #{{ order.pk }} - {{ order.client.name }} (z dnia: {{ order.order_date|date:"Y-m-d" }})
+                        Zamówienie #{{ order.pk }} - {{ order.client_name|default:"—" }} (z dnia: {{ order.order_date|date:"Y-m-d" }})
                     </a>
                     <span class="badge bg-info rounded-pill">{{ order.get_status_display }}</span>
                 </li>

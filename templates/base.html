@@ -95,33 +95,13 @@
     {% block scripts %}
     {% endblock %}
 
-    <!-- W templates/base.html, przed </body> -->
-
-    <!-- Pusty kontener na okno modalne -->
-    <div id="modal-container"></div>
-
-    {# Globalnie dołącz logikę kreatora wyceny, aby dostępna była dla wstrzykiwanego modala #}
-    {% include "sales/_quote_form_js.html" %}
+    
 
     <script>
         // Mały skrypt pomocniczy do obsługi naszego okna modalnego
         // Nasłuchuj na zdarzenie 'htmx:afterSwap', które HTMX wywołuje po wstawieniu nowej treści
         htmx.on('htmx:afterSwap', (event) => {
-            // Sprawdź, czy celem podmiany był nasz kontener modalny
-            if (event.detail.target.id === 'modal-container') {
-                let modalContainer = document.getElementById('modal-container');
-                // Znajdź element modalny w nowo wstawionej treści
-                const modalElement = modalContainer.querySelector('.modal');
-                if (modalElement) {
-                    // Użyj API Bootstrapa, aby pokazać okno
-                    const modal = new bootstrap.Modal(modalElement);
-                    modal.show();
-                    // Zainicjuj logikę kreatora wyceny po wstawieniu modala
-                    if (window.initQuoteModal) {
-                        try { window.initQuoteModal(modalElement); } catch(_) {}
-                    }
-                }
-            }
+            // brak: modal-container został usunięty
 
         });
 
