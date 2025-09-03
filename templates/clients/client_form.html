@@ -1,3 +1,87 @@
-{% extends "base.html" %}
-{% block title %}Klient{% endblock %}
-{% block content %}{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{% if create %}Nowy klient{% else %}Edycja klienta{% endif %}{% endblock %}
+{% block content %}
+<div class="container">
+  <h3 class="mb-3">{% if create %}Nowy klient{% else %}Edycja klienta{% endif %}</h3>
+  <form method="post" class="row g-3">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="col-12">
+        <div class="alert alert-danger" role="alert">
+          {% for err in form.non_field_errors %}{{ err }}<br>{% endfor %}
+        </div>
+      </div>
+    {% endif %}
+    <div class="col-md-8">
+      <label class="form-label">Pełna nazwa firmy</label>
+      {{ form.name }}
+      {% if form.name.errors %}<div class="invalid-feedback d-block">{{ form.name.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">NIP (PL)</label>
+      {{ form.nip }}
+      {% if form.nip.errors %}<div class="invalid-feedback d-block">{{ form.nip.errors|striptags }}</div>{% endif %}
+    </div>
+
+    <div class="col-md-2">
+      <div class="form-check mt-4">
+        {{ form.vat_eu }}
+        <label class="form-check-label" for="{{ form.vat_eu.id_for_label }}">VAT UE</label>
+      </div>
+      {% if form.vat_eu.errors %}<div class="invalid-feedback d-block">{{ form.vat_eu.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">REGON</label>
+      {{ form.regon }}
+      {% if form.regon.errors %}<div class="invalid-feedback d-block">{{ form.regon.errors|striptags }}</div>{% endif %}
+    </div>
+
+    <div class="col-md-8">
+      <label class="form-label">Ulica / Aleja</label>
+      {{ form.street }}
+  {% if form.street.errors %}<div class="invalid-feedback d-block">{{ form.street.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Nr budynku</label>
+      {{ form.building_no }}
+  {% if form.building_no.errors %}<div class="invalid-feedback d-block">{{ form.building_no.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Nr lokalu</label>
+      {{ form.apartment_no }}
+  {% if form.apartment_no.errors %}<div class="invalid-feedback d-block">{{ form.apartment_no.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Kod pocztowy</label>
+      {{ form.postal_code }}
+  {% if form.postal_code.errors %}<div class="invalid-feedback d-block">{{ form.postal_code.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="col-md-5">
+      <label class="form-label">Miasto</label>
+      {{ form.city }}
+  {% if form.city.errors %}<div class="invalid-feedback d-block">{{ form.city.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">Kraj</label>
+      {{ form.country }}
+  {% if form.country.errors %}<div class="invalid-feedback d-block">{{ form.country.errors|striptags }}</div>{% endif %}
+    </div>
+
+    <div class="col-md-6">
+      <label class="form-label">E-mail</label>
+      {{ form.email }}
+  {% if form.email.errors %}<div class="invalid-feedback d-block">{{ form.email.errors|striptags }}</div>{% endif %}
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">Telefon</label>
+      {{ form.phone }}
+  {% if form.phone.errors %}<div class="invalid-feedback d-block">{{ form.phone.errors|striptags }}</div>{% endif %}
+    </div>
+
+    <div class="col-12">
+      <button class="btn btn-primary" type="submit">Zapisz</button>
+      <a href="{% url 'clients:list' %}" class="btn btn-secondary">Anuluj</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

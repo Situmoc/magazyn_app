@@ -1,3 +1,14 @@
-{% extends "base.html" %}
-{% block title %}Potwierdzenie usunięcia{% endblock %}
-{% block content %}{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Usuń klienta{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="alert alert-danger">
+    <h4>Na pewno usunąć klienta „{{ obj.name }}”?</h4>
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn btn-danger" type="submit">Usuń</button>
+      <a href="{% url 'clients:list' %}" class="btn btn-secondary">Anuluj</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

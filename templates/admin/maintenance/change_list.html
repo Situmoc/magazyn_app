@@ -1,0 +1,20 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block content %}
+  <div id="content" class="content">
+    <div class="app-maintenance module">
+      <h1>Backup i retencja</h1>
+      <p>
+        <a href="{% url 'admin:maintenance_maintenanceentry_backup_now' %}" class="addlink">Wykonaj backup teraz</a>
+      </p>
+      <h3>Ustawienia</h3>
+      <ul>
+        <li>Katalog backupów: {{ BACKUPS_DIR }}</li>
+        <li>Retencja backupów (dni): {{ BACKUPS_RETENTION_DAYS }}</li>
+        <li>Kompresja backupów: {{ BACKUPS_COMPRESS }}</li>
+        <li>Retencja historii klientów (dni): {{ HISTORY_RETENTION_DAYS }}</li>
+      </ul>
+    </div>
+  </div>
+{% endblock %}

@@ -27,6 +27,7 @@ def root_redirect(request):
 
 urlpatterns = [
     path('', root_redirect, name='root'),
+    path('clients/', include('clients.urls', namespace='clients')),
     path('sales/', include('sales.urls', namespace='sales')),
     path('admin/', admin.site.urls),
     path('products/', include('products.urls', namespace='products')),

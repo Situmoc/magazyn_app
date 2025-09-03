@@ -51,6 +51,11 @@
                 </a>
             </li>
             <li>
+                <a href="{% url 'clients:list' %}" class="nav-link {% if request.resolver_match.namespace == 'clients' %}active{% else %}text-dark{% endif %}">
+                    Klienci
+                </a>
+            </li>
+            <li>
                 <a href="{% url 'products:variant_list' %}" class="nav-link {% if request.resolver_match.url_name == 'variant_list' %}active{% else %}text-dark{% endif %}">
                     Katalog Produktów
                 </a>

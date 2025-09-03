@@ -2,6 +2,7 @@
 import os
 import subprocess
 from datetime import datetime, timedelta
+import gzip
 from django.conf import settings
 from django.apps import apps
 
@@ -10,6 +11,10 @@ from django.apps import apps
 BACKUP_DIR = getattr(settings, 'BACKUPS_DIR', None) or (
     str(getattr(settings, 'BASE_DIR', '.')) + os.sep + 'Backups'
 )
+RETENTION_DAYS = getattr(settings, 'BACKUPS_RETENTION_DAYS', 30)
+COMPRESS = getattr(settings, 'BACKUPS_COMPRESS', True)
+HISTORY_RETENTION_DAYS = getattr(settings, 'HISTORY_RETENTION_DAYS', 365)
+PG_DUMP_PATH = getattr(settings, 'PG_DUMP_PATH', 'pg_dump')
 
 def backup_database():
     """
@@ -34,7 +39,7 @@ def backup_database():
     # WAŻNE: Narzędzie pg_dump musi być dostępne w systemowej ścieżce PATH.
     # Zazwyczaj jest, jeśli zainstalowałeś PostgreSQL ze standardowymi opcjami.
     command = [
-        "pg_dump",
+        PG_DUMP_PATH,
         f"--dbname=postgresql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}",
         "-f", backup_file,
         "--format=p", # Zwykły format SQL
@@ -46,28 +51,38 @@ def backup_database():
         print(f"Rozpoczynam backup bazy danych do pliku: {backup_file}")
         # Uruchom komendę w systemie
         subprocess.run(command, check=True, capture_output=True, text=True)
-        print("Backup bazy danych zakończony sukcesem.")
+        # Kompresja opcjonalna
+        if COMPRESS and os.path.exists(backup_file):
+            gz_path = backup_file + '.gz'
+            with open(backup_file, 'rb') as fin, gzip.open(gz_path, 'wb', compresslevel=6) as fout:
+                fout.writelines(fin)
+            os.remove(backup_file)
+            backup_file = gz_path
+        print(f"Backup bazy danych zakończony sukcesem: {backup_file}")
+        return backup_file
     except subprocess.CalledProcessError as e:
         print(f"Błąd podczas tworzenia backupu: {e.stderr}")
+        return None
     except FileNotFoundError:
         print("Błąd: Nie znaleziono komendy 'pg_dump'. Upewnij się, że PostgreSQL jest poprawnie zainstalowany i jego folder 'bin' jest w systemowej zmiennej PATH.")
+        return None
 
 
 def clean_audit_logs():
     """
-    Usuwa wpisy historii starsze niż 12 miesięcy.
+    Usuwa wpisy historii klientów starsze niż HISTORY_RETENTION_DAYS.
     """
-    print("Rozpoczynam czyszczenie starych logów audytu...")
-    twelve_months_ago = datetime.now() - timedelta(days=365)
-    
-    # Dynamicznie znajdujemy wszystkie modele historyczne
-    for model in apps.get_models():
-        if hasattr(model, 'history'):
-            historical_model = model.history.model
-            # Usuwamy rekordy starsze niż 12 miesięcy
-            deleted_count, _ = historical_model.objects.filter(history_date__lt=twelve_months_ago).delete()
+    print("Rozpoczynam czyszczenie starych logów audytu (klienci)...")
+    cutoff = datetime.now() - timedelta(days=HISTORY_RETENTION_DAYS)
+    try:
+        client_model = apps.get_model('clients', 'Client')
+        if hasattr(client_model, 'history'):
+            historical_model = client_model.history.model
+            deleted_count, _ = historical_model.objects.filter(history_date__lt=cutoff).delete()
             if deleted_count > 0:
-                print(f"Usunięto {deleted_count} starych rekordów dla modelu {model.__name__}.")
+                print(f"Usunięto {deleted_count} starych rekordów historii dla Klientów.")
+    except Exception as e:
+        print(f"Błąd podczas czyszczenia historii Klientów: {e}")
     print("Czyszczenie logów audytu zakończone.")
 
 def clean_old_backups():
@@ -75,8 +90,8 @@ def clean_old_backups():
     Usuwa pliki backupu starsze niż 30 dni.
     """
     print("Rozpoczynam czyszczenie starych backupów...")
-    thirty_days_ago = datetime.now() - timedelta(days=30)
-    
+    thirty_days_ago = datetime.now() - timedelta(days=RETENTION_DAYS)
+    os.makedirs(BACKUP_DIR, exist_ok=True)
     try:
         for filename in os.listdir(BACKUP_DIR):
             filepath = os.path.join(BACKUP_DIR, filename)

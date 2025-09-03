@@ -37,6 +37,7 @@ USE_I18N = True
 
 INSTALLED_APPS = [
     "core.apps.CoreConfig",
+    "clients.apps.ClientsConfig",
     "maintenance.apps.MaintenanceConfig",
     "django_apscheduler",
     "dashboard.apps.DashboardConfig",
@@ -163,9 +164,11 @@ LOGIN_REDIRECT_URL = '/'
 QUOTES_DIR = os.getenv("QUOTES_DIR", str(BASE_DIR / "Wyceny"))
 INVOICES_DIR = os.getenv("INVOICES_DIR", str(BASE_DIR / "Faktury"))
 BACKUPS_DIR = os.getenv("BACKUPS_DIR", str(BASE_DIR / "Backups"))
+BACKUPS_RETENTION_DAYS = int(os.getenv("BACKUPS_RETENTION_DAYS", "30"))
+BACKUPS_COMPRESS = os.getenv("BACKUPS_COMPRESS", "true").lower() == "true"
+
+# Retencja historii (django-simple-history)
+HISTORY_RETENTION_DAYS = int(os.getenv("HISTORY_RETENTION_DAYS", "365"))
 
 # Czy uruchamiać harmonogram zadań (APScheduler). Może być nadpisane w .env
-START_SCHEDULER = os.getenv("START_SCHEDULER", "True").lower() == "true"
-
-# Flaga sterująca uruchomieniem harmonogramu zadań (dev/prod)
 START_SCHEDULER = os.getenv("START_SCHEDULER", "true").lower() == "true"

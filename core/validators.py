@@ -2,6 +2,35 @@
 from django.core.exceptions import ValidationError
 import re
 
+
+# NIP (PL) helpers
+NIP_WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7]
+
+
+def normalize_nip(value: str) -> str:
+    """Zwraca NIP bez spacji, myślników i prefiksu 'PL' (jeśli był)."""
+    if not value:
+        return ""
+    v = value.strip().upper().replace(" ", "").replace("-", "")
+    if v.startswith("PL"):
+        v = v[2:]
+    return v
+
+
+def validate_nip_pl(value: str):
+    """Waliduje polski NIP z checksumą. Akceptuje opcjonalny prefiks 'PL'."""
+    v = normalize_nip(value)
+    if not v.isdigit() or len(v) != 10:
+        raise ValidationError("NIP musi zawierać 10 cyfr (opcjonalny prefiks PL jest dozwolony).")
+    digits = list(map(int, v))
+    checksum = sum(w * d for w, d in zip(NIP_WEIGHTS, digits[:9])) % 11
+    if checksum == 10:
+        # 10 jest traktowane jako niewłaściwy wynik (NIP niepoprawny)
+        raise ValidationError("Nieprawidłowy NIP (błędna suma kontrolna).")
+    if checksum != digits[9]:
+        raise ValidationError("Nieprawidłowy NIP (błędna suma kontrolna).")
+    return True
+
 class SymbolValidator:
     def validate(self, password, user=None):
         if not re.findall(r'[\W_]', password): # \W to dowolny znak niebędący literą, cyfrą ani podkreśleniem. _ dodajemy osobno.
