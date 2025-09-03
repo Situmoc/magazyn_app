@@ -1,26 +1,50 @@
 <!-- templates/products/_variant_details.html -->
 <div class="card">
-    <div class="card-header">
-        <strong>Szczegóły Wariantu</strong>
-    </div>
     <div class="card-body">
-        <h5 class="card-title">{{ variant.product.name }} - {{ variant.name }}</h5>
-        <ul class="list-group list-group-flush">
-            <li class="list-group-item"><strong>ID Wariantu:</strong> {{ variant.variant_id }}</li>
-            <li class="list-group-item"><strong>SKU:</strong> {{ variant.sku }}</li>
-            <li class="list-group-item"><strong>EAN:</strong> {{ variant.gtin_ean|default:"Brak" }}</li>
-            <li class="list-group-item"><strong>Koszt Netto:</strong> {{ variant.total_cost_net }} zł</li>
-            <li class="list-group-item"><strong>Koszt Magazynowania:</strong> {{ variant.storage_cost }} zł</li>
-            <li class="list-group-item"><strong>Cena Sprzedaży Netto:</strong> {{ variant.sale_price_net }} zł</li>
-            <li class="list-group-item"><strong>Cena Sprzedaży Brutto:</strong> {{ variant.sale_price_gross }} zł</li>
-            <li class="list-group-item"><strong>Stan Magazynowy:</strong> {{ variant.stock }} szt.</li>
-            <li class="list-group-item"><strong>% Wholesale:</strong> {% widthratio variant.percent_wholesale 1 100 %}%</li>
-            <li class="list-group-item"><strong>% Dropship:</strong> {% widthratio variant.percent_dropship 1 100 %}%</li>
-            <li class="list-group-item"><strong>Sprzedaż Wholesale Netto:</strong> {{ computed.wholesale_sale_net|default:variant.wholesale_sale_net|floatformat:2 }} zł</li>
-            <li class="list-group-item"><strong>Sprzedaż Dropship Netto:</strong> {{ computed.dropship_sale_net|default:variant.dropship_sale_net|floatformat:2 }} zł</li>
-            <li class="list-group-item"><strong>Sprzedaż Wholesale Brutto:</strong> {{ computed.wholesale_sale_gross|default:variant.wholesale_sale_gross|floatformat:2 }} zł</li>
-            <li class="list-group-item"><strong>Sprzedaż Dropship Brutto:</strong> {{ computed.dropship_sale_gross|default:variant.dropship_sale_gross|floatformat:2 }} zł</li>
-            <li class="list-group-item"><strong>Zysk Netto:</strong> {{ computed.profit_net|default:variant.profit_net|floatformat:2 }} zł</li>
+        <!-- Nagłówek -->
+        <div class="mb-2">
+            <div class="h5 fw-bold mb-0">{{ variant.product.name }}</div>
+            <div class="text-muted small">Wariant: <span class="fw-semibold">{{ variant.name }}</span></div>
+        </div>
+
+        <!-- Zakładki -->
+        <ul class="nav nav-tabs" id="variantTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="tab-details" data-bs-toggle="tab" data-bs-target="#pane-details" type="button" role="tab" aria-controls="pane-details" aria-selected="true">Szczegóły</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-finance" data-bs-toggle="tab" data-bs-target="#pane-finance" type="button" role="tab" aria-controls="pane-finance" aria-selected="false">Finanse</button>
+            </li>
         </ul>
+
+        <div class="tab-content pt-3">
+            <!-- Szczegóły -->
+            <div class="tab-pane fade show active" id="pane-details" role="tabpanel" aria-labelledby="tab-details">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item"><strong>ID Wariantu:</strong> {{ variant.variant_id }}</li>
+                    <li class="list-group-item"><strong>SKU:</strong> {{ variant.sku }}</li>
+                    <li class="list-group-item"><strong>EAN:</strong> {{ variant.gtin_ean|default:"Brak" }}</li>
+                    <li class="list-group-item"><strong>Kod producenta:</strong> {{ variant.product.manufacturer_code|default:"Brak" }}</li>
+                    <li class="list-group-item"><strong>Stan Magazynowy:</strong> {{ variant.stock }} szt.</li>
+                </ul>
+            </div>
+
+            <!-- Finanse -->
+            <div class="tab-pane fade" id="pane-finance" role="tabpanel" aria-labelledby="tab-finance">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item"><strong>Koszt Netto:</strong> {{ variant.total_cost_net|floatformat:2 }} zł</li>
+                    <li class="list-group-item"><strong>Koszt Magazynowania:</strong> {{ variant.storage_cost|floatformat:2 }} zł</li>
+                    <li class="list-group-item"><strong>Cena Sprzedaży Netto:</strong> {{ variant.sale_price_net|floatformat:2 }} zł</li>
+                    <li class="list-group-item"><strong>Cena Sprzedaży Brutto:</strong> {{ variant.sale_price_gross|floatformat:2 }} zł</li>
+                    <li class="list-group-item"><strong>% Wholesale:</strong> {% widthratio variant.percent_wholesale 1 100 %}%</li>
+                    <li class="list-group-item"><strong>% Dropship:</strong> {% widthratio variant.percent_dropship 1 100 %}%</li>
+                    <li class="list-group-item"><strong>Sprzedaż Wholesale Netto:</strong> {{ computed.wholesale_sale_net|default:variant.wholesale_sale_net|floatformat:2 }} zł</li>
+                    <li class="list-group-item"><strong>Sprzedaż Dropship Netto:</strong> {{ computed.dropship_sale_net|default:variant.dropship_sale_net|floatformat:2 }} zł</li>
+                    <li class="list-group-item"><strong>Sprzedaż Wholesale Brutto:</strong> {{ computed.wholesale_sale_gross|default:variant.wholesale_sale_gross|floatformat:2 }} zł</li>
+                    <li class="list-group-item"><strong>Sprzedaż Dropship Brutto:</strong> {{ computed.dropship_sale_gross|default:variant.dropship_sale_gross|floatformat:2 }} zł</li>
+                    <li class="list-group-item"><strong>Zysk Netto:</strong> {{ computed.profit_net|default:variant.profit_net|floatformat:2 }} zł</li>
+                </ul>
+            </div>
+        </div>
     </div>
 </div>
