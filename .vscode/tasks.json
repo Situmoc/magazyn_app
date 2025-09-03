@@ -1,0 +1,12 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "commit-catalog-htmx-fix",
+			"type": "shell",
+			"command": "git add -A; git commit -m \"Katalog produktów: HTMX expand/collapse naprawiony (hx-target closest tbody, consume na wariantach)\"",
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

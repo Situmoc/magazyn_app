@@ -1,5 +1,6 @@
 # dashboard/views.py
 from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
 from django.db.models import Sum, F, Count, Avg
 from django.db.models.functions import TruncDay
 from datetime import datetime, timedelta
@@ -7,6 +8,7 @@ from sales.models import Order, OrderItem
 from products.models import Variant
 from clients.models import Client
 
+@login_required
 def dashboard_view(request):
     # --- Filtrowanie Czasowe ---
     today = datetime.now().date()

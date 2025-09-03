@@ -175,3 +175,22 @@ cython_debug/
 
 # Ignoruj pliki ze zmiennymi środowiskowymi
 .env
+
+# Artefakty collectstatic (prod)
+staticfiles/
+
+# Logi aplikacji (jeśli włączysz LOGGING -> FileHandler)
+app.log
+logs/
+*.log
+
+# Zrzuty i kopie zapasowe
+*.sql
+*.dump
+*.bak
+*.zip
+backups/
+
+# Systemowe śmieci
+.DS_Store
+Thumbs.db

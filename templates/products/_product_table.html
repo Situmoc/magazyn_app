@@ -7,7 +7,7 @@
                                     hx-get="?sort=name&dir={% if current_sort == 'name' and current_dir == 'asc' %}desc{% else %}asc{% endif %}"
                                     hx-target="#product-table-container"
                                     hx-swap="innerHTML"
-                                    hx-include="#search-form"> <!-- ZMIANA: Dołącz dane z formularza wyszukiwania -->
+                                    hx-include="#search-form input[name='q']"> <!-- Dołącz tylko pole wyszukiwania -->
                                     
                                     Nazwa Produktu / Wariantu
                                     {% if current_sort == 'name' %}
@@ -17,7 +17,16 @@
                                 <th>SKU</th>
                                 <th>Cena Netto</th>
                                 <th>Koszt Netto</th>
-                                <th>Stan Magazynowy</th>
+                                <th style="cursor: pointer;"
+                                    hx-get="?sort=stock&dir={% if current_sort == 'stock' and current_dir == 'asc' %}desc{% else %}asc{% endif %}"
+                                    hx-target="#product-table-container"
+                                    hx-swap="innerHTML"
+                                    hx-include="#search-form input[name='q']">
+                                    Stan Magazynowy
+                                    {% if current_sort == 'stock' %}
+                                        {% if current_dir == 'asc' %}▲{% else %}▼{% endif %}
+                                    {% endif %}
+                                </th>
                                 <th>Akcje</th>
                             </tr>
                         </thead>
@@ -31,7 +40,8 @@
                             
                             <tr style="cursor: pointer; background-color: #f8f9fa;">
                                 <td>▶</td>
-                                <td colspan="6"><strong>{{ product.name }}</strong></td>
+                                <td colspan="5"><strong>{{ product.name }}</strong></td>
+                                <td>{{ product.total_stock|default:0 }}</td>
                                 <td class="text-end">
                                     <a href="{% url 'products:variant_create' product.pk %}" class="btn btn-sm btn-success" title="Dodaj nowy wariant">
                                         <i class="bi bi-plus-lg"></i>

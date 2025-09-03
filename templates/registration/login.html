@@ -1,0 +1,29 @@
+{% extends "login_base.html" %}
+{% load static %}
+{% load form_tags %}
+{% block title %}Logowanie{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-center align-items-center" style="min-height: 80vh; background: #e9ecef;">
+  <div class="card shadow-lg p-4" style="width: 100%; max-width: 380px; border-radius: 18px;">
+    <div class="text-center mb-3">
+  <img src="{% static 'img/logo.png' %}" alt="Logo sklepu" style="max-width:240px; border-radius:16px; box-shadow:0 2px 8px #0001; padding:8px;">
+    </div>
+    <h1 class="mb-4 text-center" style="font-size:2.2rem; font-weight:600;">Logowanie</h1>
+    <form method="post">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label for="id_username" class="form-label">Nazwa użytkownika:</label>
+        {{ form.username|add_class:'form-control form-control-lg rounded-3' }}
+      </div>
+      <div class="mb-3">
+        <label for="id_password" class="form-label">Hasło:</label>
+        {{ form.password|add_class:'form-control form-control-lg rounded-3' }}
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg w-100 rounded-3" style="background: #1677ff; border: none;">Zaloguj się</button>
+    </form>
+    {% if form.errors %}
+      <div class="alert alert-danger mt-3">Błędne dane logowania.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

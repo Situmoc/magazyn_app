@@ -8,19 +8,23 @@ from django.conf import settings
 from django.http import HttpResponse
 from django.template.loader import render_to_string
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from .models import Quote, Order, OrderItem
 from .forms import QuoteForm, QuoteItemFormSet
 from clients.models import Client
 
+@login_required
 def quote_list(request):
     quotes = Quote.objects.all().order_by('-created_at')
     return render(request, 'sales/quote_list.html', {'quotes': quotes})
 
+@login_required
 def quote_detail(request, pk):
     quote = get_object_or_404(Quote, pk=pk)
     return render(request, 'sales/quote_detail.html', {'quote': quote})
 
+@login_required
 def quote_create(request):
     if request.method == 'POST':
         form = QuoteForm(request.POST)
@@ -51,12 +55,12 @@ def quote_create(request):
     }
     return render(request, 'sales/quote_form.html', context)
 
+@login_required
 def generate_quote_pdf(request, pk):
     quote = get_object_or_404(Quote, pk=pk)
     
-    # Zdefiniuj ścieżkę do folderu z wycenami (zgodnie ze specyfikacją)
-    # W przyszłości można to przenieść do ustawień
-    quotes_dir = os.path.join('E:', 'Wyceny') 
+    # Ścieżka do folderu z wycenami z ustawień (konfigurowalna przez .env)
+    quotes_dir = getattr(settings, 'QUOTES_DIR', os.path.join(settings.BASE_DIR, 'Wyceny'))
     
     # Utwórz foldery YYYY/MM, jeśli nie istnieją
     today = datetime.today()
@@ -91,6 +95,7 @@ def generate_quote_pdf(request, pk):
     # Zwróć prostą odpowiedź HTTP, informującą o sukcesie
     return HttpResponse(f"PDF został pomyślnie wygenerowany i zapisany w: {filepath}")
 
+@login_required
 def convert_quote_to_order(request, pk):
     quote = get_object_or_404(Quote, pk=pk)
     
@@ -117,10 +122,12 @@ def convert_quote_to_order(request, pk):
     # 3. Przekieruj użytkownika do szczegółów nowego zamówienia
     return redirect('sales:order_detail', pk=new_order.pk)
 
+@login_required
 def order_list(request):
     orders = Order.objects.all().order_by('-created_at')
     return render(request, 'sales/order_list.html', {'orders': orders})
 
+@login_required
 def order_detail(request, pk):
     order = get_object_or_404(Order, pk=pk)
     
@@ -158,6 +165,7 @@ def order_detail(request, pk):
     return render(request, 'sales/order_detail.html', {'order': order})
 
 
+@login_required
 def client_quotes_view(request, client_id):
     """
     Widok HTMX zwracający listę wycen dla danego klienta.
@@ -167,6 +175,7 @@ def client_quotes_view(request, client_id):
     return render(request, 'sales/_client_quotes.html', {'client': client, 'quotes': quotes})
 
 
+@login_required
 def quote_create_for_client_view(request, client_id):
     client = get_object_or_404(Client, pk=client_id)
     

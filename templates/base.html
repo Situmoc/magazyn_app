@@ -55,11 +55,18 @@
                     Katalog Produktów
                 </a>
             </li>
-            <li>
-                <a href="{% url 'products:inventory_management' %}" class="nav-link {% if request.resolver_match.url_name == 'inventory_management' %}active{% else %}text-dark{% endif %}">
-                    Stany Magazynowe
-                </a>
-            </li>
+                                    <li>
+                                            <a href="{% url 'products:inventory_management' %}" class="nav-link d-flex align-items-center {% if request.resolver_match.url_name == 'inventory_management' %}active{% else %}text-dark{% endif %}">
+                                                    <span>Stany Magazynowe</span>
+                                                    <span id="sidebar-low-stock-icon" title="Niskie stany magazynowe" aria-label="Niskie stany magazynowe" style="display:none; margin-left:.35rem; line-height:0;">
+                                                        <svg viewBox="0 0 24 24" aria-hidden="true" style="width:1.1em; height:1.1em; display:inline-block; vertical-align:middle;">
+                                                            <polygon points="12,2 22,20 2,20" fill="#dc3545"></polygon>
+                                                            <rect x="11" y="8" width="2" height="6" fill="#ffffff"></rect>
+                                                            <rect x="11" y="16" width="2" height="2" fill="#ffffff"></rect>
+                                                        </svg>
+                                                    </span>
+                                            </a>
+                                    </li>
             <li>
                 <!-- Sprawdzamy, czy nazwa aktualnej ścieżki zaczyna się od 'client' -->
                 <a href="{% url 'clients:client_list' %}" class="nav-link {% if request.resolver_match.app_name == 'clients' %}active{% else %}text-dark{% endif %}">
@@ -115,6 +122,24 @@
                 }
             }
         });
+
+                // Sidebar: pokaż/ukryj ikonę niskich stanów
+                (function(){
+                    async function refreshSidebarLowStock(){
+                        try{
+                              const resp = await fetch("{% url 'products:low_stock_status' %}", { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                            if (!resp.ok) return;
+                            const data = await resp.json();
+                              var icon = document.getElementById('sidebar-low-stock-icon');
+                              if (!icon) return;
+                              icon.style.display = (data.count && data.count > 0) ? 'inline-flex' : 'none';
+                        }catch(_){ }
+                    }
+                    // Uruchom po załadowaniu i co 60s (lekki polling, ok dla wskaźnika)
+                    document.addEventListener('DOMContentLoaded', refreshSidebarLowStock);
+                    refreshSidebarLowStock();
+                    setInterval(refreshSidebarLowStock, 60000);
+                })();
     </script>
 
 </body>

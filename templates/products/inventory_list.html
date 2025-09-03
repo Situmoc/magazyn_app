@@ -1,0 +1,429 @@
+{% extends "base.html" %}
+
+{% block title %}Stany Magazynowe - Magazyn App{% endblock %}
+
+{% block content %}
+<style>
+  /* Pulsujące podświetlenie wiersza po kliknięciu w powiadomieniu */
+  @keyframes pulseRowBg {
+    0% { background-color: #fff3cd; }
+    50% { background-color: #ffe69c; }
+    100% { background-color: #fff3cd; }
+  }
+  .pulse-highlight,
+  .pulse-highlight td {
+    animation: pulseRowBg 0.9s ease-in-out 3;
+  }
+</style>
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1 class="mb-0">Zarządzanie Stanami Magazynowymi
+    <span id="low-stock-icon" title="Niskie stany magazynowe" aria-label="Niskie stany magazynowe" style="display:none; margin-left:.5rem; vertical-align: middle; line-height:0; cursor:pointer;">
+      <svg viewBox="0 0 24 24" aria-hidden="true" style="width:1em; height:1em; display:inline-block;">
+        <polygon points="12,2 22,20 2,20" fill="#dc3545"></polygon>
+        <rect x="11" y="8" width="2" height="6" fill="#ffffff"></rect>
+        <rect x="11" y="16" width="2" height="2" fill="#ffffff"></rect>
+      </svg>
+    </span>
+  </h1>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="post" id="inventory-form">
+      {% csrf_token %}
+      <input type="text" name="q" class="form-control mb-3" placeholder="Szukaj po nazwie lub ID produktu..." value="{{ query }}"
+             hx-get="?sort={{ sort|default:'name' }}&dir={{ dir|default:'asc' }}" hx-target="#inventory-list-container" hx-trigger="keyup changed delay:250ms" hx-include="this" hx-swap="innerHTML">
+
+      <div id="inventory-list-container">
+        {% include 'products/_inventory_product_list.html' with page_obj=page_obj query=query sort=sort dir=dir low_stock_count=low_stock_count low_stock_items_json=low_stock_items_json %}
+      </div>
+      <!-- Statyczny przycisk ukryty; zastąpiony pływającym paskiem -->
+      <div class="mt-3 d-none">
+        <button type="submit" class="btn btn-success">Zapisz wszystkie zmiany</button>
+      </div>
+
+      <!-- Pływający pasek zapisu -->
+      <div id="floating-save-bar" class="d-print-none" style="position: fixed; left: 0; right: 0; bottom: 0; transform: translateY(120%); transition: transform .25s ease; z-index: 1050;">
+        <div class="container py-3">
+          <div class="d-flex justify-content-center">
+            <button type="submit" class="btn btn-success shadow-lg px-4">
+              Zapisz wszystkie zmiany
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Górny pasek alertu niskiego stanu -->
+      <div id="low-stock-bar" class="d-print-none" style="position: fixed; left: 0; right: 0; top: 0; transform: translateY(-120%); transition: transform .25s ease; z-index: 1060;">
+        <div class="container py-2">
+          <div class="alert m-0 shadow d-flex align-items-start" style="background:#dc3545; color:#fff; border:none;">
+            <div class="flex-grow-1">
+              <strong>Uwaga:</strong> Niski stan magazynowy
+              <ul id="low-stock-list" class="mb-0 ms-3"></ul>
+            </div>
+            <button id="low-stock-close" type="button" class="btn btn-sm btn-light ms-3">✕</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Blokuj Enter w inputach liczbowych, by nie wysyłać formularza i nie tracić rozwinięcia
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' && e.target && e.target.matches('input[type="number"]')) {
+      e.preventDefault();
+    }
+  });
+
+  // Zapamiętuj sortowanie listy w localStorage i przywracaj przy przeładowaniach/HTMX
+  (function(){
+    var keySort = 'inventory.sort';
+    var keyDir = 'inventory.dir';
+
+  // Nie wymuszamy już sortu z localStorage na URL — używamy cookie po stronie serwera
+
+    // Przechwytuj kliknięcia nagłówków sortujących i zapamiętuj wybór
+    document.addEventListener('click', function(e){
+      var th = e.target.closest('th');
+      if (!th) return;
+      var url = th.getAttribute('hx-get');
+      if (!url) return;
+      var u = new URL(url, window.location.origin);
+      var s = u.searchParams.get('sort');
+      var d = u.searchParams.get('dir');
+      if (s) {
+        localStorage.setItem(keySort, s);
+        if (d) localStorage.setItem(keyDir, d);
+      }
+    });
+
+    // Po wymianie treści przez HTMX, dopisz param sort/dir do adresów paginacji
+    document.body.addEventListener('htmx:afterSwap', function(evt){
+      if (evt.detail && evt.detail.target && evt.detail.target.id === 'inventory-list-container'){
+  var s = '{{ sort|default:"name" }}';
+  var d = '{{ dir|default:"asc" }}';
+        document.querySelectorAll('#inventory-list-container a[hx-get]').forEach(function(a){
+          var u = new URL(a.getAttribute('hx-get'), window.location.origin);
+          u.searchParams.set('sort', s);
+          u.searchParams.set('dir', d);
+          a.setAttribute('hx-get', u.pathname + '?' + u.searchParams.toString());
+        });
+    // po każdej podmianie listy uaktualnij pasek niskiego stanu
+    if (window.updateLowBarFromMarker) { window.updateLowBarFromMarker(); }
+      }
+    });
+  // przy pierwszym załadowaniu
+  document.addEventListener('DOMContentLoaded', function(){ if (window.updateLowBarFromMarker) window.updateLowBarFromMarker(); });
+  // na wszelki wypadek, wywołaj od razu po załadowaniu skryptu
+  if (window.updateLowBarFromMarker) window.updateLowBarFromMarker();
+  })();
+</script>
+
+<script>
+  // Tryb edycji po double-click na liczbie stanu
+  (function(){
+    function pulseRow(tr){
+      if (!tr) return;
+      tr.classList.remove('pulse-highlight');
+      void tr.offsetWidth; // restart animacji
+      tr.classList.add('pulse-highlight');
+      var cleanup = function(){ tr.classList.remove('pulse-highlight'); tr.removeEventListener('animationend', cleanup); };
+      tr.addEventListener('animationend', cleanup);
+    }
+    function enterEdit(span){
+      var td = span.closest('td');
+      var input = td.querySelector('input[type="number"]');
+      if (!input) return;
+      span.classList.add('d-none');
+      input.classList.remove('d-none');
+      input.focus();
+      input.select();
+  // pokaż pływający pasek zapisu
+  showFloatingSave();
+    }
+    function getCsrf(){
+      var el = document.querySelector('#inventory-form input[name="csrfmiddlewaretoken"]');
+      return el ? el.value : '';
+    }
+    async function persistStock(input){
+      var td = input.closest('td');
+      var span = td.querySelector('.stock-display');
+      var variantId = span ? span.getAttribute('data-variant') : null;
+      var productId = span ? span.getAttribute('data-product') : null;
+      var val = parseInt(input.value || '0', 10);
+      if (isNaN(val) || val < 0) val = 0;
+      try {
+        var url = variantId ? `/products/inventory/variant/${variantId}/stock/` : (productId ? `/products/inventory/product/${productId}/stock/` : null);
+        if (!url) return;
+        var resp = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-CSRFToken': getCsrf()
+          },
+          body: new URLSearchParams({ stock: String(val) })
+        });
+        if (!resp.ok) throw new Error('http ' + resp.status);
+        var data = await resp.json();
+        // Opcjonalnie można zsynchronizować header sum, ale i tak liczymy lokalnie
+        return data;
+      } catch (e) {
+        console.error('Persist error', e);
+        // Można dodać wizualny komunikat błędu
+      }
+    }
+    function exitEdit(input, commit){
+      var td = input.closest('td');
+      var span = td.querySelector('.stock-display');
+      if (commit){
+        var val = parseInt(input.value || '0', 10);
+        if (isNaN(val) || val < 0) val = 0;
+        input.value = val;
+        span.textContent = val;
+        // po zmianie wartości przelicz sumę dla tego produktu
+        recalcTbodySum(input);
+        // wyślij auto-zapis do backendu
+        persistStock(input);
+      }
+      input.classList.add('d-none');
+      span.classList.remove('d-none');
+  // ukryj pasek, jeśli nie ma żadnego aktywnego pola edycji
+  maybeHideFloatingSave();
+    }
+    function recalcTbodySum(node){
+      var tbody = node.closest('tbody');
+      if (!tbody) return;
+      var sum = 0;
+      // idziemy po wierszach wariantów (wszystkie poza nagłówkiem produktu)
+      tbody.querySelectorAll('tr:not(.product-header)').forEach(function(tr){
+        var td = tr.querySelector('td:last-child');
+        if (!td) return;
+        var input = td.querySelector('input[type="number"]');
+        var span = td.querySelector('.stock-display');
+        var v = 0;
+        if (input && !input.classList.contains('d-none')) {
+          v = parseInt(input.value || '0', 10);
+        } else if (span) {
+          v = parseInt(span.textContent || '0', 10);
+        }
+        if (!isNaN(v)) sum += v;
+      });
+      var headerCell = tbody.querySelector('tr.product-header td:last-child');
+      if (headerCell) headerCell.textContent = sum;
+      // Lokalna detekcja: zbuduj listę wariantów < 10 dla bieżącego produktu i scal z istniejącymi wpisami innych produktów
+      try {
+        var productName = tbody.getAttribute('data-product-name') || '';
+        var productId = tbody.getAttribute('data-product-id') || '';
+        var lowLocal = [];
+        tbody.querySelectorAll('tr:not(.product-header)').forEach(function(tr){
+          var tdLast = tr.querySelector('td:last-child');
+          if (!tdLast) return;
+          var input = tdLast.querySelector('input[type="number"]');
+          var span = tdLast.querySelector('.stock-display');
+          var v = 0;
+          if (input && !input.classList.contains('d-none')) {
+            v = parseInt(input.value || '0', 10);
+          } else if (span) {
+            v = parseInt(span.textContent || '0', 10);
+          }
+          if (isNaN(v) || v >= 10) return;
+          var vid = span ? span.getAttribute('data-variant') : null;
+          var vname = tr.getAttribute('data-variant-name') || '(Brak wariantu)';
+          var sku = tr.getAttribute('data-sku') || '';
+          lowLocal.push({ vid: vid ? String(vid) : null, pid: String(productId), pname: productName, vname: vname, sku: sku, stock: v });
+        });
+        var merged = [];
+        document.querySelectorAll('#low-stock-list li').forEach(function(li){
+          var pid = li.dataset.productId || '';
+          var vid = li.dataset.variantId || null;
+          // Pomiń wpisy tego samego produktu – zostaną zastąpione lowLocal
+          if (String(pid) !== String(productId)){
+            merged.push({ pid: pid, vid: vid, name: li.textContent });
+          }
+        });
+        // scal lokalne niskie stany z istniejącymi (innych produktów)
+        if (lowLocal.length){
+          merged = merged.concat(lowLocal);
+        }
+        // Ustaw widoczność ikon (nagłówek + sidebar) natychmiast
+        setLowIconsVisible(merged.length > 0);
+        // Szanuj zamknięcie paska w bieżącej sesji – nie otwieraj automatycznie po edycji
+        var dismissed = sessionStorage.getItem('lowStockDismissed') === '1';
+        if (merged.length) {
+          if (!dismissed) {
+            showLowBar(merged);
+          } else {
+            hideLowBar();
+          }
+        } else {
+          hideLowBar();
+        }
+      } catch (e) { console.debug(e); }
+    }
+    document.body.addEventListener('dblclick', function(e){
+      var span = e.target.closest('.stock-display');
+      if (span) enterEdit(span);
+    });
+    document.body.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' && e.target && e.target.matches('input[type="number"]')){
+        e.preventDefault();
+        // oznacz jako zapisane, aby handler blur nie zapisał ponownie
+        e.target.dataset.committed = '1';
+        exitEdit(e.target, true);
+      }
+      if (e.key === 'Escape' && e.target && e.target.matches('input[type="number"]')){
+        e.preventDefault();
+        exitEdit(e.target, false);
+      }
+    });
+    document.body.addEventListener('blur', function(e){
+      if (e.target && e.target.matches('input[type="number"]')){
+        if (e.target.dataset.committed === '1'){
+          // już zapisane w onEnter; wyczyść znacznik i tylko wyjdź z trybu edycji bez ponownego zapisu
+          delete e.target.dataset.committed;
+          exitEdit(e.target, false);
+        } else {
+          exitEdit(e.target, true);
+        }
+      }
+    }, true);
+    // Po podmianie listy przez HTMX, nic nie trzeba reinstalować – nasłuch jest globalny
+    function showFloatingSave(){
+      var bar = document.getElementById('floating-save-bar');
+      if (!bar) return;
+      bar.style.transform = 'translateY(0)';
+      bar.classList.add('visible');
+    }
+    function maybeHideFloatingSave(){
+      // ukryj pasek, jeśli nie ma żadnego widocznego inputu edycji
+      var anyVisible = document.querySelector('td input[type="number"]:not(.d-none)');
+      if (anyVisible) return;
+      var bar = document.getElementById('floating-save-bar');
+      if (!bar) return;
+      bar.style.transform = 'translateY(120%)';
+      bar.classList.remove('visible');
+    }
+    // Low stock bar helpers
+    function setLowIconsVisible(visible){
+      var headIcon = document.getElementById('low-stock-icon');
+      if (headIcon) headIcon.style.display = visible ? 'inline-flex' : 'none';
+      var sideIcon = document.getElementById('sidebar-low-stock-icon');
+      if (sideIcon) sideIcon.style.display = visible ? 'inline-flex' : 'none';
+    }
+    function showLowBar(items){
+      var bar = document.getElementById('low-stock-bar');
+      if (!bar) return;
+      var listEl = document.getElementById('low-stock-list');
+      listEl.innerHTML = '';
+      (items || []).forEach(function(it){
+        var li = document.createElement('li');
+        // label: Produkt — Wariant [SKU: xxx] (stan: N)
+        var parts = [];
+        if (it.pname) parts.push(it.pname.trim());
+        if (it.vname) parts.push(it.vname.trim());
+        var label = parts.join(' — ');
+        if (it.sku) label += " [SKU: " + String(it.sku).trim() + "]";
+        if (typeof it.stock !== 'undefined') label += " (stan: " + String(it.stock) + ")";
+        li.textContent = label || (it.name || 'Niski stan');
+        li.style.cursor = 'pointer';
+        li.setAttribute('role', 'button');
+        li.tabIndex = 0;
+        if (it.vid) li.dataset.variantId = String(it.vid);
+        if (it.pid) li.dataset.productId = String(it.pid);
+        listEl.appendChild(li);
+      });
+      bar.style.transform = 'translateY(0)';
+      bar.classList.add('visible');
+      setLowIconsVisible(true);
+    }
+    function hideLowBar(){
+      var bar = document.getElementById('low-stock-bar');
+      if (!bar) return;
+      bar.style.transform = 'translateY(-120%)';
+      bar.classList.remove('visible');
+    }
+  window.updateLowBarFromMarker = function(){
+      var marker = document.querySelector('#inventory-list-container #low-stock-marker');
+      if (!marker){ hideLowBar(); return; }
+      var count = parseInt(marker.getAttribute('data-count')||'0', 10);
+      var itemsStr = marker.getAttribute('data-items')||'[]';
+      var items = [];
+      try { items = JSON.parse(itemsStr); } catch(e) { items = []; }
+      // nawet gdy pasek jest zamknięty sesyjnie, ikony mają informować o niskich stanach
+      setLowIconsVisible(count > 0);
+  if (sessionStorage.getItem('lowStockDismissed') === '1') return;
+      if (count > 0){ showLowBar(items); } else { hideLowBar(); }
+  }
+  // wywołaj tuż po zdefiniowaniu, aby stan był widoczny od razu po wejściu na stronę
+  window.updateLowBarFromMarker();
+    // Obsługa zamknięcia paska
+    document.addEventListener('click', function(e){
+      if (e.target && e.target.id === 'low-stock-close'){
+        sessionStorage.setItem('lowStockDismissed', '1');
+        hideLowBar();
+      }
+    });
+
+    // Kliknięcie w ikonę wykrzyknika – pokaż pasek (i anuluj wcześniejsze zamknięcie sesyjne)
+    document.addEventListener('click', function(e){
+      var icon = e.target && (e.target.id === 'low-stock-icon' ? e.target : e.target.closest('#low-stock-icon'));
+      if (!icon) return;
+      sessionStorage.removeItem('lowStockDismissed');
+      updateLowBarFromMarker();
+    });
+
+    // Kliknięcie na pozycję w pasku: rozwiń produkt i przewiń do wariantu
+    document.addEventListener('click', function(e){
+      var li = e.target && e.target.closest('#low-stock-list li');
+      if (!li) return;
+      var pid = li.dataset.productId;
+      var vid = li.dataset.variantId; // może być null dla wiersza "bez wariantów"
+      if (!pid) return;
+
+      // Znajdź tbody danego produktu (zwinięty lub rozwinięty)
+      var body = document.querySelector('#inventory-list-container tbody[data-product-id="' + pid + '"]');
+      if (!body) return;
+
+      // Jeżeli to collapsed wersja (bez klasy product-header w środku), wywołaj HTMX klik, żeby rozwinąć
+      var isExpanded = !!body.querySelector('tr.product-header');
+      if (!isExpanded) {
+        // Wywołaj HTMX, potem po swapie przewiń
+        body.click();
+        var targetSelector = vid ? 'span.stock-display[data-variant="' + vid + '"]' : 'span.stock-display[data-product="' + pid + '"]';
+        document.body.addEventListener('htmx:afterSwap', function onSwap(evt){
+          if (!(evt.detail && evt.detail.target && evt.detail.target.id === 'inventory-list-container')) return;
+          document.body.removeEventListener('htmx:afterSwap', onSwap);
+      requestAnimationFrame(function(){
+            var el = document.querySelector(targetSelector);
+            if (el){
+              el.scrollIntoView({behavior:'smooth', block:'center'});
+        pulseRow(el.closest('tr'));
+            }
+          });
+        });
+      } else {
+        // Już rozwinięty – przewiń od razu
+        var el = vid ? body.querySelector('span.stock-display[data-variant="' + vid + '"]')
+                     : body.querySelector('span.stock-display[data-product="' + pid + '"]');
+        if (el){
+          el.scrollIntoView({behavior:'smooth', block:'center'});
+      pulseRow(el.closest('tr'));
+        }
+      }
+    });
+
+    // Klawiatura na pasku (Enter/Space)
+    document.addEventListener('keydown', function(e){
+      if (!(e.key === 'Enter' || e.key === ' ')) return;
+      var li = e.target && e.target.closest('#low-stock-list li');
+      if (!li) return;
+      e.preventDefault();
+      // Deleguj do click
+      li.click();
+    });
+  })();
+</script>
+{% endblock %}

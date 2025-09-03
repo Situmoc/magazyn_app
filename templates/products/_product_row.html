@@ -1,0 +1,8 @@
+{% comment %}Pojedynczy produkt (zwinięty) – jeden tbody z jednym tr{% endcomment %}
+<tbody hx-get="{% url 'products:product_variants' product.pk %}" hx-trigger="click" hx-swap="outerHTML" hx-target="closest tbody">
+  <tr style="cursor: pointer; background-color: #f8f9fa;">
+    <td>{{ product.product_id }}</td>
+    <td><strong>{{ product.name }}</strong></td>
+    <td>{{ product.total_stock|default:0 }} szt.</td>
+  </tr>
+</tbody>

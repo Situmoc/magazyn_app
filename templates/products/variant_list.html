@@ -3,40 +3,25 @@
 {% block title %}Katalog Produktów - Magazyn App{% endblock %}
 
 {% block content %}
-<style>
-    .selected-row { background-color: #cfe2ff !important; }
-</style>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="mb-0">Katalog Produktów</h1>
+    <a href="{% url 'products:import_csv' %}" class="btn btn-success">Importuj z CSV</a>
+</div>
 
 <div class="row">
-    <div class="col-md-8">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1>Katalog Produktów</h1>
-            <div>
-                <a href="{% url 'products:product_create' %}" class="btn btn-primary me-2">Dodaj Produkt</a>
-                <a href="{% url 'products:import_csv' %}" class="btn btn-success">Importuj z CSV</a>
-            </div>
-        </div>
-
-        <form id="search-form" class="mb-3" method="get" action="{% url 'products:variant_list' %}">
-            <input type="hidden" name="sort" value="{{ current_sort }}">
-            <input type="hidden" name="dir" value="{{ current_dir }}">
-            <div class="input-group">
-                <input type="text" name="q" class="form-control" placeholder="Szukaj po nazwie produktu, wariantu, SKU, EAN..." value="{{ query }}">
-                <button class="btn btn-primary" type="submit">Szukaj</button>
-            </div>
-        </form>
-
+    <div class="col-lg-8">
         <div class="card">
             <div class="card-body">
-                <div id="product-table-container">
-                    <!-- Dołączamy naszą tabelę z osobnego pliku -->
-                    {% include "products/_product_table.html" %}
+            <input type="text" name="q" class="form-control mb-3" placeholder="Szukaj po nazwie lub ID produktu..." value="{{ query }}"
+                   hx-get="?sort={{ sort|default:'name' }}&dir={{ dir|default:'asc' }}" hx-target="#product-list-container" hx-trigger="keyup changed delay:250ms" hx-include="this" hx-swap="innerHTML">
+                <div id="product-list-container">
+                      {% include 'products/_product_list.html' with page_obj=page_obj query=query sort=sort dir=dir %}
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-lg-4">
         <div id="variant-details-container" class="sticky-top" style="top: 2rem;">
             <div class="text-center p-5 bg-light rounded">
                 <p>Wybierz wariant z listy, aby zobaczyć szczegóły.</p>
@@ -44,4 +29,33 @@
         </div>
     </div>
 </div>
+<script>
+    // Po swapie listy dopisz aktualny sort/dir do linków paginacji; serwer pilnuje preferencji w cookies
+    document.body.addEventListener('htmx:afterSwap', function(evt){
+        if (evt.detail && evt.detail.target && evt.detail.target.id === 'product-list-container'){
+            var s = '{{ sort|default:"name" }}';
+            var d = '{{ dir|default:"asc" }}';
+            document.querySelectorAll('#product-list-container a[hx-get]').forEach(function(a){
+                var u = new URL(a.getAttribute('hx-get'), window.location.origin);
+                u.searchParams.set('sort', s);
+                u.searchParams.set('dir', d);
+                a.setAttribute('hx-get', u.pathname + '?' + u.searchParams.toString());
+            });
+        }
+    });
+    // Zapamiętuj kliknięcia nagłówków (opcjonalnie w localStorage, jeśli chcesz UIowo pamiętać w obrębie pojedynczej sesji)
+    document.addEventListener('click', function(e){
+        var th = e.target.closest('th');
+        if (!th) return;
+        var url = th.getAttribute('hx-get');
+        if (!url) return;
+        try {
+            var u = new URL(url, window.location.origin);
+            var s = u.searchParams.get('sort');
+            var d = u.searchParams.get('dir');
+            if (s) { localStorage.setItem('inventory.sort', s); }
+            if (d) { localStorage.setItem('inventory.dir', d); }
+        } catch(_){ }
+    });
+</script>
 {% endblock %}
