@@ -29,4 +29,33 @@
         </div>
     </div>
 </div>
+<script>
+    // Po swapie listy dopisz aktualny sort/dir do linków paginacji; serwer pilnuje preferencji w cookies
+    document.body.addEventListener('htmx:afterSwap', function(evt){
+        if (evt.detail && evt.detail.target && evt.detail.target.id === 'product-list-container'){
+            var s = '{{ sort|default:"name" }}';
+            var d = '{{ dir|default:"asc" }}';
+            document.querySelectorAll('#product-list-container a[hx-get]').forEach(function(a){
+                var u = new URL(a.getAttribute('hx-get'), window.location.origin);
+                u.searchParams.set('sort', s);
+                u.searchParams.set('dir', d);
+                a.setAttribute('hx-get', u.pathname + '?' + u.searchParams.toString());
+            });
+        }
+    });
+    // Zapamiętuj kliknięcia nagłówków (opcjonalnie w localStorage, jeśli chcesz UIowo pamiętać w obrębie pojedynczej sesji)
+    document.addEventListener('click', function(e){
+        var th = e.target.closest('th');
+        if (!th) return;
+        var url = th.getAttribute('hx-get');
+        if (!url) return;
+        try {
+            var u = new URL(url, window.location.origin);
+            var s = u.searchParams.get('sort');
+            var d = u.searchParams.get('dir');
+            if (s) { localStorage.setItem('inventory.sort', s); }
+            if (d) { localStorage.setItem('inventory.dir', d); }
+        } catch(_){ }
+    });
+</script>
 {% endblock %}

@@ -1,0 +1,30 @@
+<tbody data-product-id="{{ product.pk }}" data-product-name="{{ product.name|escape }}">
+  <tr class="product-header" style="cursor: pointer; background-color: #f8f9fa;"
+      hx-get="{% url 'products:inventory_product_row' product.pk %}"
+      hx-target="closest tbody"
+      hx-swap="outerHTML">
+    <td>{{ product.product_id }}</td>
+    <td><strong>{{ product.name }}</strong></td>
+    <td class="text-end">{{ product.total_stock|default:0 }}</td>
+  </tr>
+  {% if not variants %}
+  <tr data-product-name="{{ product.name|escape }}" data-variant-name="(Brak wariantów)" data-sku="">
+    <td></td>
+    <td>(Brak wariantów) Stan produktu</td>
+    <td class="text-end">
+      <span class="stock-display" data-product="{{ product.pk }}">{{ product.total_stock|default:0 }}</span>
+      <input type="number" name="product_stock_{{ product.pk }}" value="{{ product.total_stock|default:0 }}" class="form-control form-control-sm text-end d-none" style="width: 100px; display: inline-block;" min="0" step="1" inputmode="numeric" pattern="[0-9]*">
+    </td>
+  </tr>
+  {% endif %}
+  {% for variant in variants %}
+  <tr data-product-name="{{ product.name|escape }}" data-variant-name="{{ variant.name|escape }}" data-sku="{{ variant.sku|default:''|escape }}">
+    <td></td>
+    <td>{{ variant.name }}</td>
+    <td class="text-end">
+      <span class="stock-display" data-variant="{{ variant.pk }}">{{ variant.stock }}</span>
+      <input type="number" name="stock_{{ variant.pk }}" value="{{ variant.stock }}" class="form-control form-control-sm text-end d-none" style="width: 100px; display: inline-block;" min="0" step="1" inputmode="numeric" pattern="[0-9]*">
+    </td>
+  </tr>
+  {% endfor %}
+</tbody>

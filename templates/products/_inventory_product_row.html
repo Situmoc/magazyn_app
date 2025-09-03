@@ -1,0 +1,7 @@
+<tbody data-product-id="{{ product.pk }}" hx-get="{% url 'products:inventory_product_variants' product.pk %}" hx-trigger="click" hx-swap="outerHTML" hx-target="closest tbody">
+  <tr style="cursor: pointer; background-color: #f8f9fa;">
+    <td>{{ product.product_id }}</td>
+    <td><strong>{{ product.name }}</strong></td>
+  <td class="text-end">{{ product.total_stock|default:0 }}</td>
+  </tr>
+</tbody>

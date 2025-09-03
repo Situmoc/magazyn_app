@@ -8,6 +8,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import transaction
+from django.http import JsonResponse, HttpResponse
+from django.views.decorators.http import require_POST
 
 from .models import Product, Variant
 from .forms import VariantForm, ProductForm
@@ -114,8 +116,9 @@ def variant_list_view(request):
     from django.db.models.functions import Cast, Coalesce
 
     q = request.GET.get('q', '').strip()
-    sort = request.GET.get('sort', 'name')
-    direction = request.GET.get('dir', 'asc')
+    # sortowanie: GET > cookie > domyślne
+    sort = request.GET.get('sort') or request.COOKIES.get('list_sort', 'name')
+    direction = request.GET.get('dir') or request.COOKIES.get('list_dir', 'asc')
 
     qs = Product.objects.annotate(
         # total_stock: suma stanów, NULL -> 0
@@ -143,46 +146,170 @@ def variant_list_view(request):
         first = f'-{first}'
     qs = qs.order_by(first, *order_fields[1:])
 
+    # Niski stan: jeśli jakikolwiek wariant danego produktu ma < 10
+    # Lista wariantów poniżej progu (<10) w przefiltrowanym zbiorze produktów
+    from django.db.models import Prefetch
+    low_variants = Variant.objects.filter(stock__lt=10, product__in=qs).select_related('product')
+    low_stock_count = low_variants.count()
+    low_stock_items = [
+        {
+            'vid': v.pk,
+            'pid': v.product_id,
+            'pname': v.product.name,
+            'vname': v.name,
+            'sku': v.sku,
+            'stock': v.stock,
+        }
+        for v in low_variants
+    ]
+
     paginator = Paginator(qs, 100)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    context = { 'page_obj': page_obj, 'query': q, 'sort': sort, 'dir': direction }
+    context = {
+        'page_obj': page_obj,
+        'query': q,
+        'sort': sort,
+        'dir': direction,
+        'low_stock_count': low_stock_count,
+        'low_stock_items': low_stock_items,
+    }
 
     if 'HX-Request' in request.headers and request.headers.get('HX-Target') == 'product-list-container':
-        return render(request, 'products/_product_list.html', context)
+        resp = render(request, 'products/_product_list.html', context)
+        # zapisz preferencje w cookie (wspólne dla list)
+        resp.set_cookie('list_sort', sort, max_age=60*60*24*180)  # 180 dni
+        resp.set_cookie('list_dir', direction, max_age=60*60*24*180)
+        return resp
 
-    return render(request, 'products/variant_list.html', context)
+    resp = render(request, 'products/variant_list.html', context)
+    resp.set_cookie('list_sort', sort, max_age=60*60*24*180)
+    resp.set_cookie('list_dir', direction, max_age=60*60*24*180)
+    return resp
 
 
 @login_required
 def inventory_management_view(request):
+    """
+    Lista stanów magazynowych z funkcjami jak w Katalogu: wyszukiwanie, sortowanie, expander wariantów.
+    Dodatkowo globalny formularz do zapisu ilości (pełne wartości całkowite).
+    """
+    # Obsługa zapisu stanów (POST)
     if request.method == 'POST':
-        # Iterujemy po wszystkich danych wysłanych w formularzu
+        updated = 0
         for key, value in request.POST.items():
-            # Szukamy kluczy, które zaczynają się od "stock_"
             if key.startswith('stock_'):
-                # Wyciągamy ID wariantu z klucza (np. z "stock_VAR001" -> "VAR001")
-                variant_id = key.split('_')[1]
+                variant_id = key.split('_', 1)[1]
                 try:
-                    # Znajdujemy wariant w bazie
-                    variant = Variant.objects.get(pk=variant_id)
-                    # Ustawiamy nowy stan magazynowy (konwertując na liczbę)
-                    variant.stock = int(value)
-                    variant.save()
+                    v = Variant.objects.get(pk=variant_id)
+                    v.stock = max(0, int(str(value).strip() or 0))
+                    v.save(update_fields=['stock'])
+                    updated += 1
                 except (Variant.DoesNotExist, ValueError):
-                    # Ignorujemy błędy (np. jeśli ktoś zmodyfikuje ID wariantu)
                     continue
-        messages.success(request, "Stany magazynowe zostały zaktualizowane.")
-        # Przekierowujemy na tę samą stronę, aby uniknąć ponownego wysłania formularza
+            elif key.startswith('product_stock_'):
+                # Obsługa produktów bez wariantów – tworzymy/aktualizujemy wariant domyślny
+                try:
+                    pid = int(key.split('_', 2)[2])
+                    from django.db import IntegrityError
+                    product = Product.objects.get(pk=pid)
+                    qty = max(0, int(str(value).strip() or 0))
+                    default_vid = f'DEFAULT-{product.pk}'
+                    default_sku = f'DEFAULT-SKU-{product.pk}'
+                    v, _created = Variant.objects.get_or_create(
+                        product=product,
+                        variant_id=default_vid,
+                        defaults={
+                            'name': 'Domyślny',
+                            'sku': default_sku,
+                            'gtin_ean': '',
+                        }
+                    )
+                    v.stock = qty
+                    v.save(update_fields=['stock'])
+                    updated += 1
+                except (Product.DoesNotExist, ValueError):
+                    continue
+        if updated:
+            messages.success(request, f"Zapisano {updated} zmian stanu.")
         return redirect('products:inventory_management')
 
-    # Jeśli metoda to GET, po prostu pobieramy wszystkie warianty
-    variants = Variant.objects.all().order_by('product__name', 'name')
+    # GET: lista jak w katalogu, ale bez panelu szczegółów
+    from django.core.paginator import Paginator
+    from django.db.models import Sum, Q, IntegerField, Case, When, Value
+    from django.db.models.functions import Cast, Coalesce
+
+    q = request.GET.get('q', '').strip()
+    # sortowanie: GET > cookie > domyślne
+    sort = request.GET.get('sort') or request.COOKIES.get('list_sort', 'name')
+    direction = request.GET.get('dir') or request.COOKIES.get('list_dir', 'asc')
+
+    qs = Product.objects.annotate(
+        total_stock=Coalesce(Sum('variants__stock'), Value(0)),
+        product_id_int=Case(
+            When(product_id__regex=r'^\d+$', then=Cast('product_id', IntegerField())),
+            default=Value(0),
+            output_field=IntegerField(),
+        ),
+    )
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(product_id__icontains=q))
+
+    order_fields = []
+    if sort == 'id':
+        order_fields = ['product_id_int', 'name']
+    elif sort == 'stock':
+        order_fields = ['total_stock', 'name']
+    else:
+        order_fields = ['name', 'product_id_int']
+
+    first = order_fields[0]
+    if direction == 'desc':
+        first = f'-{first}'
+    qs = qs.order_by(first, *order_fields[1:])
+
+    # Niski stan: jeśli jakikolwiek wariant danego produktu ma < 10
+    # Lista wariantów poniżej progu (<10) w przefiltrowanym zbiorze produktów (nie tylko na bieżącej stronie)
+    from django.db.models import Prefetch
+    import json
+    low_variants = Variant.objects.filter(stock__lt=10, product__in=qs).select_related('product')
+    low_stock_count = low_variants.count()
+    low_stock_items = [
+        {
+            'vid': v.pk,
+            'pid': v.product_id,
+            'pname': v.product.name,
+            'vname': v.name,
+            'sku': v.sku,
+            'stock': v.stock,
+        }
+        for v in low_variants
+    ]
+
+    paginator = Paginator(qs, 100)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
     context = {
-        'variants': variants
+        'page_obj': page_obj,
+        'query': q,
+        'sort': sort,
+        'dir': direction,
+        'low_stock_count': low_stock_count,
+        'low_stock_items_json': json.dumps(low_stock_items, ensure_ascii=False),
     }
-    return render(request, 'products/inventory_management.html', context)
+
+    if 'HX-Request' in request.headers and request.headers.get('HX-Target') == 'inventory-list-container':
+        resp = render(request, 'products/_inventory_product_list.html', context)
+        resp.set_cookie('list_sort', sort, max_age=60*60*24*180)
+        resp.set_cookie('list_dir', direction, max_age=60*60*24*180)
+        return resp
+
+    resp = render(request, 'products/inventory_list.html', context)
+    resp.set_cookie('list_sort', sort, max_age=60*60*24*180)
+    resp.set_cookie('list_dir', direction, max_age=60*60*24*180)
+    return resp
 
 @login_required
 def product_variants_view(request, product_id):
@@ -205,6 +332,75 @@ def product_row_view(request, pk):
         .first()
     )
     return render(request, 'products/_product_row.html', { 'product': product })
+
+@login_required
+def inventory_product_variants_view(request, product_id):
+    """Wiersze wariantów dla widoku stanów magazynowych (z polami input)."""
+    from django.db.models import Sum
+    product = Product.objects.filter(pk=product_id).annotate(total_stock=Sum('variants__stock')).first()
+    variants = Variant.objects.filter(product_id=product_id)
+    context = { 'product': product, 'variants': variants }
+    return render(request, 'products/_inventory_variant_rows.html', context)
+
+@login_required
+def inventory_product_row_view(request, pk):
+    from django.db.models import Sum
+    product = (
+        Product.objects
+        .filter(pk=pk)
+        .annotate(total_stock=Sum('variants__stock'))
+        .first()
+    )
+    return render(request, 'products/_inventory_product_row.html', { 'product': product })
+
+@login_required
+@require_POST
+def inventory_variant_stock_update_view(request, pk):
+    """Aktualizuje stan pojedynczego wariantu (auto-zapis z widoku stanów)."""
+    variant = get_object_or_404(Variant, pk=pk)
+    raw = request.POST.get('stock', '0')
+    try:
+        val = max(0, int(str(raw).strip() or 0))
+    except ValueError:
+        return JsonResponse({'ok': False, 'error': 'invalid_value'}, status=400)
+
+    # Zapis tylko gdy zmieniono, ale i tak bezpiecznie ustawiamy i zapisujemy
+    variant.stock = val
+    variant.save(update_fields=['stock'])
+
+    # Zwróć aktualną sumę dla produktu, by ewentualnie zsynchronizować header po stronie klienta
+    from django.db.models import Sum
+    total = Variant.objects.filter(product_id=variant.product_id).aggregate(s=Sum('stock'))['s'] or 0
+    return JsonResponse({'ok': True, 'variant_id': variant.pk, 'stock': val, 'product_id': variant.product_id, 'total_stock': total})
+
+@login_required
+@require_POST
+def inventory_product_stock_update_view(request, pk):
+    """Aktualizuje stan produktu bez wariantów, tworząc wariant domyślny."""
+    product = get_object_or_404(Product, pk=pk)
+    raw = request.POST.get('stock', '0')
+    try:
+        val = max(0, int(str(raw).strip() or 0))
+    except ValueError:
+        return JsonResponse({'ok': False, 'error': 'invalid_value'}, status=400)
+
+    default_vid = f'DEFAULT-{product.pk}'
+    default_sku = f'DEFAULT-SKU-{product.pk}'
+    v, _created = Variant.objects.get_or_create(
+        product=product,
+        variant_id=default_vid,
+        defaults={
+            'name': 'Domyślny',
+            'sku': default_sku,
+            'gtin_ean': '',
+        }
+    )
+    v.stock = val
+    v.save(update_fields=['stock'])
+
+    from django.db.models import Sum
+    total = Variant.objects.filter(product_id=product.pk).aggregate(s=Sum('stock'))['s'] or 0
+    return JsonResponse({'ok': True, 'product_id': product.pk, 'stock': val, 'total_stock': total})
 
 @login_required
 def variant_detail_view(request, pk):
@@ -322,3 +518,10 @@ def product_update_view(request, pk):
     else:
         form = ProductForm(instance=product)
     return render(request, 'products/product_form.html', {'form': form, 'product': product})
+
+
+@login_required
+def low_stock_status_view(request):
+    """Zwraca globalną liczbę wariantów ze stanem < 10 do paska bocznego (JSON)."""
+    count = Variant.objects.filter(stock__lt=10).count()
+    return JsonResponse({'count': count})

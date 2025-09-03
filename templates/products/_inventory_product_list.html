@@ -1,0 +1,39 @@
+<table class="table table-hover mb-0">
+  <thead>
+    <tr>
+      <th style="width: 80px; cursor: pointer;"
+          hx-get="?sort=id&dir={% if sort == 'id' and dir == 'asc' %}desc{% else %}asc{% endif %}&q={{ query }}"
+          hx-target="#inventory-list-container" hx-swap="innerHTML">ID</th>
+      <th style="cursor: pointer;"
+          hx-get="?sort=name&dir={% if sort == 'name' and dir == 'asc' %}desc{% else %}asc{% endif %}&q={{ query }}"
+          hx-target="#inventory-list-container" hx-swap="innerHTML">Nazwa Produktu</th>
+      <th class="text-end" style="width: 160px; cursor: pointer;"
+          hx-get="?sort=stock&dir={% if sort == 'stock' and dir == 'asc' %}desc{% else %}asc{% endif %}&q={{ query }}"
+          hx-target="#inventory-list-container" hx-swap="innerHTML">Aktualny stan</th>
+    </tr>
+  </thead>
+  {% for product in page_obj %}
+    {% include 'products/_inventory_product_row.html' with product=product %}
+  {% empty %}
+  <tbody>
+    <tr><td colspan="3" class="text-center py-4 text-muted">Brak produktów.</td></tr>
+  </tbody>
+  {% endfor %}
+</table>
+
+<!-- Marker dla paska niskiego stanu (odczytywany przez JS po swapie) -->
+<div id="low-stock-marker" class="d-none"
+  data-count="{{ low_stock_count|default:0 }}"
+  data-items='{{ low_stock_items_json|default:"[]"|safe }}'></div>
+
+<div class="p-2 border-top d-flex justify-content-between align-items-center bg-light">
+  <div class="small text-muted">Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</div>
+  <div>
+    {% if page_obj.has_previous %}
+      <a hx-get="?page={{ page_obj.previous_page_number }}&q={{ query }}&sort={{ sort|default:'name' }}&dir={{ dir|default:'asc' }}" hx-target="#inventory-list-container" hx-swap="innerHTML" class="btn btn-sm btn-outline-secondary">Poprzednia</a>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <a hx-get="?page={{ page_obj.next_page_number }}&q={{ query }}&sort={{ sort|default:'name' }}&dir={{ dir|default:'asc' }}" hx-target="#inventory-list-container" hx-swap="innerHTML" class="btn btn-sm btn-outline-secondary ms-2">Następna</a>
+    {% endif %}
+  </div>
+  </div>
