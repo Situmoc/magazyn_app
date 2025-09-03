@@ -16,11 +16,11 @@
             <li class="list-group-item"><strong>Stan Magazynowy:</strong> {{ variant.stock }} szt.</li>
             <li class="list-group-item"><strong>% Wholesale:</strong> {{ variant.percent_wholesale }}%</li>
             <li class="list-group-item"><strong>% Dropship:</strong> {{ variant.percent_dropship }}%</li>
-            <li class="list-group-item"><strong>Sprzedaż Wholesale Netto:</strong> {{ variant.wholesale_sale_net }} zł</li>
-            <li class="list-group-item"><strong>Sprzedaż Dropship Netto:</strong> {{ variant.dropship_sale_net }} zł</li>
-            <li class="list-group-item"><strong>Sprzedaż Wholesale Brutto:</strong> {{ variant.wholesale_sale_gross }} zł</li>
-            <li class="list-group-item"><strong>Sprzedaż Dropship Brutto:</strong> {{ variant.dropship_sale_gross }} zł</li>
-            <li class="list-group-item"><strong>Zysk Netto:</strong> {{ variant.profit_net }} zł</li>
+            <li class="list-group-item"><strong>Sprzedaż Wholesale Netto:</strong> {{ computed.wholesale_sale_net|default:variant.wholesale_sale_net }} zł</li>
+            <li class="list-group-item"><strong>Sprzedaż Dropship Netto:</strong> {{ computed.dropship_sale_net|default:variant.dropship_sale_net }} zł</li>
+            <li class="list-group-item"><strong>Sprzedaż Wholesale Brutto:</strong> {{ computed.wholesale_sale_gross|default:variant.wholesale_sale_gross }} zł</li>
+            <li class="list-group-item"><strong>Sprzedaż Dropship Brutto:</strong> {{ computed.dropship_sale_gross|default:variant.dropship_sale_gross }} zł</li>
+            <li class="list-group-item"><strong>Zysk Netto:</strong> {{ computed.profit_net|default:variant.profit_net }} zł</li>
         </ul>
     </div>
 </div>

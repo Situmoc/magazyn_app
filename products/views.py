@@ -212,8 +212,40 @@ def variant_detail_view(request, pk):
     Widok wywoływany przez HTMX. Zwraca kartę ze szczegółami
     dla konkretnego wariantu.
     """
+    from decimal import Decimal
     variant = get_object_or_404(Variant, pk=pk)
-    return render(request, 'products/_variant_details.html', {'variant': variant})
+
+    # Obliczenia fallback – jeśli brak wartości z CSV (0.00), wyliczamy z procentów
+    def _rate(p: Decimal) -> Decimal:
+        if p is None:
+            return Decimal('0')
+        # Jeśli w CSV procent jest w formie 30 (znaczy 30%), zamieniamy na 0.30
+        return (p / Decimal('100')) if p > 1 else p
+
+    r_wh = _rate(variant.percent_wholesale or Decimal('0'))
+    r_ds = _rate(variant.percent_dropship or Decimal('0'))
+
+    calc_wholesale_net = (variant.sale_price_net or Decimal('0')) * (Decimal('1') - r_wh)
+    calc_wholesale_gross = (variant.sale_price_gross or Decimal('0')) * (Decimal('1') - r_wh)
+    calc_dropship_net = (variant.sale_price_net or Decimal('0')) * (Decimal('1') - r_ds)
+    calc_dropship_gross = (variant.sale_price_gross or Decimal('0')) * (Decimal('1') - r_ds)
+    calc_profit_net = (variant.sale_price_net or Decimal('0')) - ((variant.total_cost_net or Decimal('0')) + (variant.storage_cost or Decimal('0')))
+
+    def _pick(db_value: Decimal, fallback: Decimal) -> Decimal:
+        try:
+            return db_value if db_value and db_value != Decimal('0') else fallback
+        except Exception:
+            return fallback
+
+    computed = {
+        'wholesale_sale_net': _pick(variant.wholesale_sale_net, calc_wholesale_net),
+        'wholesale_sale_gross': _pick(variant.wholesale_sale_gross, calc_wholesale_gross),
+        'dropship_sale_net': _pick(variant.dropship_sale_net, calc_dropship_net),
+        'dropship_sale_gross': _pick(variant.dropship_sale_gross, calc_dropship_gross),
+        'profit_net': _pick(variant.profit_net, calc_profit_net),
+    }
+
+    return render(request, 'products/_variant_details.html', {'variant': variant, 'computed': computed})
 
 @login_required
 def variant_update_view(request, pk):
