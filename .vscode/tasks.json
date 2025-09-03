@@ -4,7 +4,7 @@
 		{
 			"label": "commit-catalog-htmx-fix",
 			"type": "shell",
-			"command": "git add -A; git commit -m \"Katalog produktów: HTMX expand/collapse naprawiony (hx-target closest tbody, consume na wariantach)\"",
+			"command": "& { $msg = 'Katalog produktów: HTMX expand/collapse naprawiony (hx-target closest tbody, consume na wariantach)'; git add -A; git commit -m $msg }",
 			"problemMatcher": [],
 			"group": "build"
 		}
