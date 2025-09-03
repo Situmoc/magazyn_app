@@ -17,6 +17,15 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunSQL(
+            sql=(
+                "DROP TABLE IF EXISTS sales_historicalquoteitem CASCADE;"
+                "DROP TABLE IF EXISTS sales_historicalorderitem CASCADE;"
+                "DROP TABLE IF EXISTS sales_historicalorder CASCADE;"
+                "DROP TABLE IF EXISTS sales_historicalquote CASCADE;"
+            ),
+            reverse_sql=migrations.RunSQL.noop,
+        ),
         migrations.CreateModel(
             name='HistoricalQuote',
             fields=[
