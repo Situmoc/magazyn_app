@@ -11,6 +11,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from .models import Quote, Order, OrderItem
+from products.models import Variant
+from django.http import JsonResponse
 from .forms import QuoteForm, QuoteItemFormSet
 from clients.models import Client
 
@@ -28,7 +30,7 @@ def quote_detail(request, pk):
 def quote_create(request):
     if request.method == 'POST':
         form = QuoteForm(request.POST)
-        item_formset = QuoteItemFormSet(request.POST)
+        item_formset = QuoteItemFormSet(request.POST, prefix='items')
         
         if form.is_valid() and item_formset.is_valid():
             try:
@@ -47,7 +49,7 @@ def quote_create(request):
                 print(e) # Proste logowanie do konsoli
     else:
         form = QuoteForm()
-        item_formset = QuoteItemFormSet()
+        item_formset = QuoteItemFormSet(prefix='items')
 
     context = {
         'form': form,
@@ -181,7 +183,7 @@ def quote_create_for_client_view(request, client_id):
     
     if request.method == 'POST':
         form = QuoteForm(request.POST)
-        item_formset = QuoteItemFormSet(request.POST)
+        item_formset = QuoteItemFormSet(request.POST, prefix='items')
         
         if form.is_valid() and item_formset.is_valid():
             quote = form.save(commit=False)
@@ -201,7 +203,7 @@ def quote_create_for_client_view(request, client_id):
             return render(request, 'sales/_quote_form_modal.html', context)
     else:
         form = QuoteForm(initial={'client': client})
-        item_formset = QuoteItemFormSet()
+        item_formset = QuoteItemFormSet(prefix='items')
 
     context = {
         'form': form,
@@ -209,3 +211,48 @@ def quote_create_for_client_view(request, client_id):
         'client': client
     }
     return render(request, 'sales/_quote_form_modal.html', context)
+
+
+# --- API dla kreatora wyceny ---
+@login_required
+def variant_search(request):
+    """Proste wyszukiwanie wariantów po nazwie produktu/wariantu lub SKU.
+    Parametry: q (query), limit (domyślnie 20).
+    Zwraca: [{id, label, sku, price_net}]
+    """
+    q = (request.GET.get('q') or '').strip()
+    limit = int(request.GET.get('limit') or 20)
+    qs = Variant.objects.select_related('product')
+    if q:
+        from django.db.models import Q
+        qs = qs.filter(
+            Q(name__icontains=q) | Q(sku__icontains=q) | Q(product__name__icontains=q)
+        )
+    qs = qs.order_by('product__name', 'name')[:limit]
+    data = []
+    for v in qs:
+        price = v.sale_price_net or v.wholesale_sale_net or v.dropship_sale_net or v.total_cost_net
+        data.append({
+            'id': v.pk,
+            'label': f"{v.product.name} — {v.name} [SKU: {v.sku}]",
+            'sku': v.sku,
+            'price_net': str(price),
+        })
+    return JsonResponse({'results': data})
+
+
+@login_required
+def variant_pricing(request, pk):
+    """Zwraca domyślną cenę netto i VAT dla wariantu."""
+    v = get_object_or_404(Variant, pk=pk)
+    price_list = (request.GET.get('list') or '').lower()
+    if price_list == 'wholesale':
+        price = v.wholesale_sale_net if v.wholesale_sale_net is not None else 0.00
+    elif price_list == 'dropship':
+        price = v.dropship_sale_net if v.dropship_sale_net is not None else 0.00
+    elif price_list == 'netto':
+        price = v.sale_price_net if v.sale_price_net is not None else 0.00
+    else:
+        price = v.wholesale_sale_net if v.wholesale_sale_net is not None else 0.00
+    vat = 23.0
+    return JsonResponse({'id': v.pk, 'price_net': str(price), 'vat': vat})

@@ -13,4 +13,7 @@ urlpatterns = [
     path('client/<int:client_id>/quotes/', views.client_quotes_view, name='client_quotes'),
     path('orders/', views.order_list, name='order_list'),
     path('orders/<int:pk>/', views.order_detail, name='order_detail'),
+    # API dla kreatora wyceny
+    path('api/variants/search/', views.variant_search, name='variant_search'),
+    path('api/variant/<str:pk>/pricing/', views.variant_pricing, name='variant_pricing'),
 ]

@@ -105,21 +105,41 @@
     <!-- Pusty kontener na okno modalne -->
     <div id="modal-container"></div>
 
+    {# Globalnie dołącz logikę kreatora wyceny, aby dostępna była dla wstrzykiwanego modala #}
+    {% include "sales/_quote_form_js.html" %}
+
     <script>
         // Mały skrypt pomocniczy do obsługi naszego okna modalnego
-        const modalContainer = document.getElementById('modal-container');
-        
         // Nasłuchuj na zdarzenie 'htmx:afterSwap', które HTMX wywołuje po wstawieniu nowej treści
         htmx.on('htmx:afterSwap', (event) => {
             // Sprawdź, czy celem podmiany był nasz kontener modalny
             if (event.detail.target.id === 'modal-container') {
+                let modalContainer = document.getElementById('modal-container');
                 // Znajdź element modalny w nowo wstawionej treści
                 const modalElement = modalContainer.querySelector('.modal');
                 if (modalElement) {
                     // Użyj API Bootstrapa, aby pokazać okno
                     const modal = new bootstrap.Modal(modalElement);
                     modal.show();
+                    // Zainicjuj logikę kreatora wyceny po wstawieniu modala
+                    if (window.initQuoteModal) {
+                        try { window.initQuoteModal(modalElement); } catch(_) {}
+                    }
                 }
+            }
+        });
+
+        // Po zapisaniu wyceny odśwież panel wycen klienta
+        document.body.addEventListener('quote-saved', function(){
+            const detailsContainer = document.getElementById('client-details-container');
+            if (detailsContainer){ htmx.trigger(detailsContainer, 'load-quotes'); }
+            // Po zamknięciu modala usuń jego HTML z kontenera
+            let modalContainer = document.getElementById('modal-container');
+            let modalElement = modalContainer ? modalContainer.querySelector('.modal') : null;
+            if (modalElement) {
+                modalElement.addEventListener('hidden.bs.modal', function(){
+                    modalContainer.innerHTML = '';
+                }, { once: true });
             }
         });
 

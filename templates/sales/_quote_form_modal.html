@@ -4,63 +4,122 @@
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <form id="quote-form"
-                  hx-post="{% url 'sales:quote_create_for_client' client.pk %}"
-                  hx-target="#client-details-container"
-                  hx-swap="innerHTML">
+                        hx-post="{% url 'sales:quote_create_for_client' client.pk %}"
+                        hx-target="#modal-container"
+                        hx-swap="innerHTML">
                 {% csrf_token %}
                 <div class="modal-header">
-                    <h5 class="modal-title">Nowa wycena dla: {{ client.name }}</h5>
+                    <h5 class="modal-title">Nowa wycena: {{ client.name }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     {{ form.client }}
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ form.global_discount.label }}</label>
-                            {{ form.global_discount }}
+                    <div class="row g-3">
+                        <div class="col-lg-8">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <div class="small text-muted">Cennik:
+                                    <div class="btn-group btn-group-sm ms-2" role="group" aria-label="Wybór cennika" id="price-list-group">
+                                        <input type="radio" class="btn-check" name="price_list" id="price-list-wholesale" value="wholesale" autocomplete="off" checked>
+                                        <label class="btn btn-outline-secondary" for="price-list-wholesale">Wholesale</label>
+                                        <input type="radio" class="btn-check" name="price_list" id="price-list-dropship" value="dropship" autocomplete="off">
+                                        <label class="btn btn-outline-secondary" for="price-list-dropship">Dropship</label>
+                                        <input type="radio" class="btn-check" name="price_list" id="price-list-netto" value="netto" autocomplete="off">
+                                        <label class="btn btn-outline-secondary" for="price-list-netto">Netto</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mb-2 d-flex align-items-center gap-2">
+                                <input id="variant-search" type="search" class="form-control" placeholder="Szukaj produktu/wariantu lub SKU...">
+                                <button type="button" id="add-selected" class="btn btn-outline-secondary">Dodaj</button>
+                            </div>
+                            <div id="search-results" class="list-group mb-3" style="max-height: 220px; overflow:auto;"></div>
+
+                            {{ item_formset.management_form }}
+                            <div class="table-responsive border rounded" style="overflow-x:visible;">
+                                <table class="table table-sm align-middle mb-0" id="quote-items-table" style="table-layout:fixed;">
+                                    <colgroup>
+                                        <col style="width: 56%;">
+                                        <col style="width: 12%;">
+                                        <col style="width: 18%;">
+                                        <col style="width: 10%;">
+                                        <col style="width: 4%;">
+                                    </colgroup>
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th class="text-truncate">Pozycja</th>
+                                            <th class="text-end">Ilość</th>
+                                            <th class="text-end">Cena netto</th>
+                                            <th class="text-end">Suma netto</th>
+                                            <th class="text-center">Opcje</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="formset-container">
+                                        {% for form in item_formset %}
+                                            <tr class="quote-form-row">
+                                                <td class="small">
+                                                    <div class="variant-cell">{{ form.variant }}</div>
+                                                </td>
+                                                <td class="text-end">{{ form.quantity|add_class:"form-control form-control-sm text-end" }}</td>
+                                                <td class="text-end">
+                                                    <span class="unit-price-display">0.00</span> zł
+                                                    <div class="d-none">{{ form.unit_price_net }}</div>
+                                                </td>
+                                                <td class="text-end"><span class="line-net">0.00</span> zł</td>
+                                                <td class="text-center">
+                                                    <button type="button" class="btn btn-light btn-sm row-more" title="Pokaż więcej">
+                                                        <i class="bi bi-gear"></i>
+                                                    </button>
+                                                    {{ form.DELETE|add_class:"form-check-input ms-2" }}
+                                                </td>
+                                            </tr>
+                                            <tr class="quote-form-row-details d-none">
+                                                <td colspan="5">
+                                                    <div class="row g-2 align-items-center small">
+                                                        <div class="col-auto"><span class="text-muted">VAT %</span></div>
+                                                        <div class="col-auto" style="width:100px;">{{ form.vat_rate|add_class:"form-control form-control-sm" }}</div>
+                                                        <div class="col-auto"><span class="text-muted">Rabat %</span></div>
+                                                        <div class="col-auto" style="width:100px;">{{ form.discount|add_class:"form-control form-control-sm" }}</div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <button type="button" id="add-form-row" class="btn btn-outline-primary mt-2">Dodaj pusty wiersz</button>
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">{{ form.transport_cost.label }}</label>
-                            {{ form.transport_cost }}
-                        </div>
-                    </div>
-                    <hr>
-                    <h6>Pozycje wyceny</h6>
-                    {{ item_formset.management_form }}
-                    
-                    <div id="formset-container">
-                        {% for form in item_formset %}
-                        <div class="row gx-2 align-items-center mb-2 form-row">
-                            <div class="col-md-5">
-                                <label class="form-label small">{{ form.variant.label }}</label>
-                                {{ form.variant }}
-                            </div>
-                            <div class="col">
-                                <label class="form-label small">{{ form.quantity.label }}</label>
-                                {{ form.quantity }}
-                            </div>
-                            <div class="col">
-                                <label class="form-label small">{{ form.unit_price_net.label }}</label>
-                                {{ form.unit_price_net }}
-                            </div>
-                            <div class="col">
-                                <label class="form-label small">{{ form.vat_rate.label }}</label>
-                                {{ form.vat_rate }}
-                            </div>
-                            <div class="col">
-                                <label class="form-label small">{{ form.discount.label }}</label>
-                                {{ form.discount }}
-                            </div>
-                            <div class="col-auto">
-                                <label class="form-label small">{{ form.DELETE.label }}</label>
-                                <div class="form-check">
-                                    {{ form.DELETE|add_class:"form-check-input" }}
+
+                        <div class="col-lg-4">
+                            <div class="border rounded p-3 bg-light">
+                                <h6 class="mb-3">Podsumowanie</h6>
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span>Suma netto pozycji</span>
+                                    <strong><span id="sum-lines-net">0.00</span> zł</strong>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between small mb-1">
+                                    <label class="mb-0">Rabat globalny (%)</label>
+                                    <div style="width: 120px;">{{ form.global_discount|add_class:"form-control form-control-sm text-end" }}</div>
+                                </div>
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span>Po rabacie (netto)</span>
+                                    <strong><span id="sum-after-discount">0.00</span> zł</strong>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between small mb-1">
+                                    <label class="mb-0">Koszt transportu</label>
+                                    <div style="width: 120px;">{{ form.transport_cost|add_class:"form-control form-control-sm text-end" }}</div>
+                                </div>
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span>VAT łączny</span>
+                                    <strong><span id="sum-vat">0.00</span> zł</strong>
+                                </div>
+                                <hr>
+                                <div class="d-flex justify-content-between">
+                                    <span class="fw-bold">Razem brutto</span>
+                                    <span class="fw-bold fs-5"><span id="sum-gross">0.00</span> zł</span>
                                 </div>
                             </div>
                         </div>
-                        {% endfor %}
                     </div>
-                    <button type="button" id="add-form-row" class="btn btn-outline-primary mt-2">Dodaj kolejną pozycję</button>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zamknij</button>
@@ -73,15 +132,40 @@
 
 <!-- Szablon dla nowego wiersza -->
 <template id="empty-form-template">
-    <div class="row gx-2 align-items-center mb-2 form-row">
-        <div class="col-md-5"><label class="form-label small d-none">Wariant</label>{{ item_formset.empty_form.variant }}</div>
-        <div class="col"><label class="form-label small d-none">Ilość</label>{{ item_formset.empty_form.quantity }}</div>
-        <div class="col"><label class="form-label small d-none">Cena</label>{{ item_formset.empty_form.unit_price_net }}</div>
-        <div class="col"><label class="form-label small d-none">VAT</label>{{ item_formset.empty_form.vat_rate }}</div>
-        <div class="col"><label class="form-label small d-none">Rabat</label>{{ item_formset.empty_form.discount }}</div>
-        <div class="col-auto"><label class="form-label small d-none">Usuń</label><div class="form-check">{{ item_formset.empty_form.DELETE|add_class:"form-check-input" }}</div></div>
-    </div>
+    <tr class="quote-form-row">
+        <td class="small"><div class="variant-cell">{{ item_formset.empty_form.variant }}</div></td>
+        <td class="text-end">{{ item_formset.empty_form.quantity|add_class:"form-control form-control-sm text-end" }}</td>
+        <td class="text-end">
+            <span class="unit-price-display">0.00</span> zł
+            <div class="d-none">{{ item_formset.empty_form.unit_price_net }}</div>
+        </td>
+        <td class="text-end"><span class="line-net">0.00</span> zł</td>
+        <td class="text-center">
+            <button type="button" class="btn btn-light btn-sm row-more" title="Pokaż więcej">
+                <i class="bi bi-gear"></i>
+            </button>
+            {{ item_formset.empty_form.DELETE|add_class:"form-check-input ms-2" }}
+        </td>
+    </tr>
+    <tr class="quote-form-row-details d-none">
+        <td colspan="5">
+            <div class="row g-2 align-items-center small">
+                <div class="col-auto"><span class="text-muted">VAT %</span></div>
+                <div class="col-auto" style="width:100px;">{{ item_formset.empty_form.vat_rate|add_class:"form-control form-control-sm" }}</div>
+                <div class="col-auto"><span class="text-muted">Rabat %</span></div>
+                <div class="col-auto" style="width:100px;">{{ item_formset.empty_form.discount|add_class:"form-control form-control-sm" }}</div>
+            </div>
+        </td>
+    </tr>
 </template>
 
-<!-- Skrypt do dodawania wierszy -->
-{% include "sales/_quote_form_js.html" %}
+
+
+<style>
+    #quote-items-table .variant-cell select { width: 100%; }
+    #quote-items-table .variant-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #quote-items-table td, #quote-items-table th { vertical-align: middle; }
+    #quote-items-table .input-group-text { min-width: 36px; justify-content: center; }
+    #quote-items-table .form-row-details td { background: #fafafa; }
+    #price-list-group .btn { min-width: 86px; }
+</style>

@@ -1,18 +1,320 @@
 <script>
-    const form = document.getElementById('quote-form');
-    const addRowBtn = form.querySelector('#add-form-row');
-    const container = form.querySelector('#formset-container');
-    const template = document.getElementById('empty-form-template');
-    const totalFormsInput = form.querySelector('#id_items-TOTAL_FORMS');
+    (function(){
+        window.initQuoteModal = function(modalEl){
+            const root = modalEl || document;
+            const form = root.querySelector('#quote-form');
+            if (!form || form.dataset.initialized === '1') return;
+            form.dataset.initialized = '1';
 
-    addRowBtn.addEventListener('click', function() {
-        let formIndex = parseInt(totalFormsInput.value);
-        const newRowHTML = template.innerHTML.replace(/__prefix__/g, formIndex);
-        
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = newRowHTML;
-        
-        container.appendChild(tempDiv.firstElementChild);
-        totalFormsInput.value = formIndex + 1;
-    });
+            const addRowBtn = form.querySelector('#add-form-row');
+            const container = form.querySelector('#formset-container');
+            const template = document.getElementById('empty-form-template');
+            const totalFormsInput = form.querySelector('#id_items-TOTAL_FORMS');
+            const searchInput = form.querySelector('#variant-search');
+            const addSelectedBtn = form.querySelector('#add-selected');
+            const resultsBox = form.querySelector('#search-results');
+            const priceListGroup = form.querySelector('#price-list-group');
+            let currentPriceList = 'wholesale';
+
+        function fmt(n){ return (Number(n||0).toFixed(2)); }
+        function num(v){
+            if (v == null) return 0;
+            const s = String(v).replace(/\s/g,'').replace(',', '.');
+            const n = parseFloat(s);
+            return isFinite(n) ? n : 0;
+        }
+
+        // Czytaj cenę z ukrytego inputa; w razie czego fallback do spana wyświetlającego
+        function getPrice(tr){
+            const input = tr.querySelector('[name$="-unit_price_net"]');
+            let p = input ? num(input.value) : 0;
+            if (!p){
+                const span = tr.querySelector('.unit-price-display');
+                if (span) p = num(span.textContent);
+            }
+            return p;
+        }
+
+    function recalcLine(tr){
+        const qtyEl = tr.querySelector('[name$="-quantity"]');
+        if (!qtyEl) {
+            console.debug('recalcLine: pomijam wiersz bez pola ilości', tr.outerHTML);
+            return 0;
+        }
+        let qty = num(qtyEl.value !== undefined ? qtyEl.value : '0');
+        const price = getPrice(tr);
+        // pomijaj wiersze zaznaczone do usunięcia
+        const del = tr.querySelector('[name$="-DELETE"]');
+        if (del && del.checked){
+            tr.classList.add('table-secondary');
+            tr.style.opacity = '0.6';
+            tr.querySelector('.line-net').textContent = fmt(0);
+            return 0;
+        } else {
+            tr.classList.remove('table-secondary');
+            tr.style.opacity = '';
+        }
+        // jeśli wybrano wariant i ilość jest pusta/<=0, ustaw 1
+        const sel = tr.querySelector('select[name$="-variant"]');
+        if (sel && sel.value && (!qty || qty <= 0)){
+            qty = 1;
+            qtyEl.value = '1';
+        }
+    const discEl = tr.querySelector('[name$="-discount"]');
+    const disc = discEl ? num(discEl.value) : 0;
+    const net = qty * price * (1 - (disc/100));
+    const netCell = tr.querySelector('.line-net');
+    if (netCell) netCell.textContent = fmt(net);
+    return net;
+    }
+
+        function recalcSummary(){
+            let sumNet = 0;
+            container.querySelectorAll('tr.quote-form-row').forEach(tr => {
+                sumNet += recalcLine(tr);
+            });
+            const globalDisc = num(form.querySelector('[name="global_discount"]').value||'0');
+            const afterDisc = sumNet * (1 - (globalDisc/100));
+            const transport = num(form.querySelector('[name="transport_cost"]').value||'0');
+            // VAT liczony per linia – po rabacie globalnym
+            const globalFactor = (1 - (globalDisc/100));
+            let sumVat = 0;
+            container.querySelectorAll('tr.quote-form-row').forEach(tr => {
+                console.debug('recalcSummary: iteruję wiersz', tr.outerHTML);
+                const qtyEl = tr.querySelector('[name$="-quantity"]');
+                if (!qtyEl) return; // pomiń wiersze bez pola ilości
+                const del = tr.querySelector('[name$="-DELETE"]');
+                if (del && del.checked) return;
+                const qty = num(qtyEl.value !== undefined ? qtyEl.value : '0');
+                const price = getPrice(tr);
+                const discEl = tr.querySelector('[name$="-discount"]');
+                const disc = discEl ? num(discEl.value) : 0;
+                const vatEl = tr.querySelector('[name$="-vat_rate"]');
+                const vat = vatEl ? num(vatEl.value) : 0;
+                const netAfterLineDisc = qty * price * (1 - (disc/100));
+                const netAfterGlobal = netAfterLineDisc * globalFactor;
+                sumVat += netAfterGlobal * (vat/100);
+            });
+            const gross = afterDisc + sumVat + transport;
+            form.querySelector('#sum-lines-net').textContent = fmt(sumNet);
+            form.querySelector('#sum-after-discount').textContent = fmt(afterDisc);
+            form.querySelector('#sum-vat').textContent = fmt(sumVat);
+            form.querySelector('#sum-gross').textContent = fmt(gross);
+        }
+
+        function wireRow(tr){
+            // domyślne wartości
+            const priceEl = tr.querySelector('[name$="-unit_price_net"]');
+            const qtyEl = tr.querySelector('[name$="-quantity"]');
+            if (qtyEl && !qtyEl.value) qtyEl.value = '1';
+            const vatEl = tr.querySelector('[name$="-vat_rate"]');
+            if (vatEl && !vatEl.value) vatEl.value = '23';
+            const priceSpan = tr.querySelector('.unit-price-display');
+            if (priceEl && priceSpan){ priceSpan.textContent = fmt(num(priceEl.value||0)); }
+            tr.addEventListener('input', function(e){
+                if (e.target.matches('[name$="-quantity"], [name$="-unit_price_net"], [name$="-discount"], [name$="-vat_rate"]')){
+                    recalcSummary();
+                }
+            });
+            tr.addEventListener('change', function(e){
+                if (e.target.matches('[name$="-quantity"], [name$="-unit_price_net"], [name$="-discount"], [name$="-vat_rate"]')){
+                    if (e.target === priceEl && priceSpan){ priceSpan.textContent = fmt(num(priceEl.value||0)); }
+                    recalcSummary();
+                }
+            });
+            // zmiana zaznaczenia kasowania
+            const del = tr.querySelector('[name$="-DELETE"]');
+            if (del){ del.addEventListener('change', recalcSummary); }
+            // zmiana wariantu – auto-cena
+            const select = tr.querySelector('select[name$="-variant"]');
+            if (select){
+                select.addEventListener('change', async () => {
+                    const vid = select.value;
+                    if (!vid) { recalcSummary(); return; }
+                    try{
+                                const resp = await fetch(`/sales/api/variant/${encodeURIComponent(vid)}/pricing/?list=${encodeURIComponent(currentPriceList)}`);
+                        const data = await resp.json();
+                        const priceInput = tr.querySelector('[name$="-unit_price_net"]');
+                        const priceSpan = tr.querySelector('.unit-price-display');
+                        if (priceInput) priceInput.value = data.price_net;
+                        if (priceSpan) priceSpan.textContent = fmt(data.price_net);
+                        tr.querySelector('[name$="-vat_rate"]').value = data.vat;
+                    }catch(_){ }
+                    recalcSummary();
+                });
+            }
+                    // przycisk ⚙ do rozwijania ukrytych pól VAT/Rabat
+                    const moreBtn = tr.parentElement.querySelector('.quote-form-row-details') ? tr.querySelector('.row-more') : null;
+                    if (moreBtn){
+                        moreBtn.addEventListener('click', function(){
+                            const detailsRow = tr.nextElementSibling;
+                            if (!detailsRow || !detailsRow.classList.contains('quote-form-row-details')) return;
+                            detailsRow.classList.toggle('d-none');
+                        });
+                    }
+        }
+
+    // istniejące wiersze
+    container.querySelectorAll('tr.quote-form-row').forEach(wireRow);
+
+        addRowBtn.addEventListener('click', function(){
+            const idx = parseInt(totalFormsInput.value);
+            const html = template.innerHTML.replace(/__prefix__/g, idx);
+            const temp = document.createElement('tbody');
+            temp.innerHTML = html;
+            const first = temp.firstElementChild; // .quote-form-row
+            const second = first ? first.nextElementSibling : null; // .quote-form-row-details
+            if (first) container.appendChild(first);
+            if (second) container.appendChild(second);
+            totalFormsInput.value = idx + 1;
+            if (first) wireRow(first);
+            recalcSummary();
+        });
+
+    // wyszukiwanie wariantu
+        let searchTimer;
+            // blokuj Enter w polu wyszukiwania, aby nie wysyłać formularza
+            searchInput.addEventListener('keydown', function(e){
+                if (e.key === 'Enter') { e.preventDefault(); }
+            });
+        searchInput.addEventListener('input', function(){
+            clearTimeout(searchTimer);
+            const q = searchInput.value.trim();
+            if (!q){ resultsBox.innerHTML = ''; return; }
+            searchTimer = setTimeout(async () => {
+                try{
+                    const resp = await fetch(`/sales/api/variants/search/?q=${encodeURIComponent(q)}`);
+                    const data = await resp.json();
+                    resultsBox.innerHTML = '';
+                    (data.results||[]).forEach(item => {
+                        const a = document.createElement('button');
+                        a.type = 'button';
+                        a.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
+                        a.textContent = item.label;
+                        a.dataset.label = item.label;
+                        a.dataset.id = item.id;
+                        const price = document.createElement('small');
+                        price.className = 'text-muted';
+                        price.textContent = `${fmt(item.price_net)} zł`;
+                        a.appendChild(price);
+                        resultsBox.appendChild(a);
+                    });
+                }catch(_){ }
+            }, 200);
+        });
+
+    resultsBox.addEventListener('click', async function(e){
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            const vid = btn.dataset.id;
+            // znajdź pierwszy pusty wiersz; jeśli brak – dodaj nowy
+            let tr = null;
+            const rows = [...container.querySelectorAll('tr.quote-form-row')];
+            for (const r of rows){
+                const sel = r.querySelector('select[name$="-variant"]');
+                if (sel && !sel.value){ tr = r; break; }
+            }
+            if (!tr){
+        const idx = parseInt(totalFormsInput.value);
+        const html = template.innerHTML.replace(/__prefix__/g, idx);
+        const temp = document.createElement('tbody');
+        temp.innerHTML = html;
+        const first = temp.firstElementChild;
+        const second = first ? first.nextElementSibling : null;
+        if (first) container.appendChild(first);
+        if (second) container.appendChild(second);
+        totalFormsInput.value = idx + 1;
+        if (first) wireRow(first);
+        tr = first;
+            }
+            // domyślna ilość 1
+            const qtyEl = tr.querySelector('[name$="-quantity"]');
+            if (qtyEl && (!qtyEl.value || qtyEl.value === '0')) qtyEl.value = '1';
+            // fokus na ilość
+            if (qtyEl) qtyEl.focus();
+            // ustaw variant select
+            const select = tr.querySelector('select[name$="-variant"]');
+            if (select){
+                // spróbuj ustawić wartość jeśli w opcjach istnieje, w innym razie dodaj option
+                if (![...select.options].some(o=>o.value===vid)){
+                    const opt = document.createElement('option');
+                    opt.value = vid;
+                    opt.textContent = btn.dataset.label || btn.textContent;
+                    opt.selected = true;
+                    select.appendChild(opt);
+                }else{
+                    select.value = vid;
+                }
+            }
+            try{
+                const resp = await fetch(`/sales/api/variant/${encodeURIComponent(vid)}/pricing/?list=${encodeURIComponent(currentPriceList)}`);
+                const data = await resp.json();
+                const priceInput = tr.querySelector('[name$="-unit_price_net"]');
+                const priceSpan = tr.querySelector('.unit-price-display');
+        if (priceInput) priceInput.value = data.price_net;
+        if (priceSpan) priceSpan.textContent = fmt(data.price_net);
+                tr.querySelector('[name$="-vat_rate"]').value = data.vat;
+                const priceEl = tr.querySelector('[name$="-unit_price_net"]');
+                if (priceEl){ priceEl.readOnly = true; priceEl.setAttribute('tabindex','-1'); }
+            }catch(_){ }
+            // wyczyść wyniki i pole
+            resultsBox.innerHTML = '';
+            searchInput.value = '';
+            recalcSummary();
+        });
+
+                // przycisk "Dodaj" – weź pierwszy wynik z listy
+                if (addSelectedBtn){
+                    addSelectedBtn.addEventListener('click', function(){
+                        const first = resultsBox.querySelector('button');
+                        if (first){ first.click(); }
+                    });
+                }
+
+                // zamknij modal po zapisaniu (HX-Trigger: quote-saved)
+                document.body.addEventListener('quote-saved', function(){
+                    const modalEl = document.getElementById('quoteFormModal');
+                    if (modalEl && window.bootstrap){
+                        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                        modal.hide();
+                    }
+                });
+
+            // przeliczenie na start i readonly dla istniejących
+            container.querySelectorAll('tr.quote-form-row [name$="-unit_price_net"]').forEach(el => { el.readOnly = true; el.setAttribute('tabindex','-1'); });
+            recalcSummary();
+
+        // reaguj na globalne pola
+        form.querySelector('[name="global_discount"]').addEventListener('input', recalcSummary);
+        form.querySelector('[name="transport_cost"]').addEventListener('input', recalcSummary);
+
+            // wybór cennika – aktualizuj ceny wszystkich pozycji
+            if (priceListGroup){
+                priceListGroup.addEventListener('change', async function(e){
+                    const selected = form.querySelector('input[name="price_list"]:checked');
+                    if (!selected) return;
+                    currentPriceList = selected.value;
+                    const rows = [...container.querySelectorAll('tr.quote-form-row')];
+                    // Pobierz ceny dla wszystkich wariantów równolegle
+                    await Promise.all(rows.map(async tr => {
+                        const select = tr.querySelector('select[name$="-variant"]');
+                        if (!select || !select.value) return;
+                        try{
+                            const resp = await fetch(`/sales/api/variant/${encodeURIComponent(select.value)}/pricing/?list=${encodeURIComponent(currentPriceList)}`);
+                            const data = await resp.json();
+                            const priceInput = tr.querySelector('[name$="-unit_price_net"]');
+                            const priceSpan = tr.querySelector('.unit-price-display');
+                            if (priceInput) priceInput.value = data.price_net;
+                            if (priceSpan) priceSpan.textContent = fmt(data.price_net);
+                        }catch(_){ }
+                    }));
+                    // Po aktualizacji cen, przelicz wszystkie wiersze i podsumowanie
+                    container.querySelectorAll('tr.quote-form-row').forEach(tr => recalcLine(tr));
+                    recalcSummary();
+                });
+            }
+        };
+        // auto-init jeśli formularz już jest w DOM (np. przy pełnym renderze)
+        window.initQuoteModal(document);
+    })();
 </script>
