@@ -3,10 +3,7 @@
 <div class="modal fade" id="quoteFormModal" tabindex="-1">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
-            <form id="quote-form"
-                        hx-post="{% url 'sales:quote_create_for_client' client.pk %}"
-                        hx-target="#modal-container"
-                        hx-swap="innerHTML">
+            <form id="quote-form">
                 {% csrf_token %}
                 <div class="modal-header">
                     <h5 class="modal-title">Nowa wycena: {{ client.name }}</h5>

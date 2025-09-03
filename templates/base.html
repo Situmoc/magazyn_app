@@ -67,12 +67,7 @@
                                                     </span>
                                             </a>
                                     </li>
-            <li>
-                <!-- Sprawdzamy, czy nazwa aktualnej ścieżki zaczyna się od 'client' -->
-                <a href="{% url 'clients:client_list' %}" class="nav-link {% if request.resolver_match.app_name == 'clients' %}active{% else %}text-dark{% endif %}">
-                    Klienci
-                </a>
-            </li>
+            
             <li>
                 <!-- Sprawdzamy, czy nazwa aktualnej ścieżki zawiera słowo 'order' -->
                 <a href="{% url 'sales:order_list' %}" class="nav-link {% if 'order' in request.resolver_match.url_name %}active{% else %}text-dark{% endif %}">
@@ -127,21 +122,9 @@
                     }
                 }
             }
+
         });
 
-        // Po zapisaniu wyceny odśwież panel wycen klienta
-        document.body.addEventListener('quote-saved', function(){
-            const detailsContainer = document.getElementById('client-details-container');
-            if (detailsContainer){ htmx.trigger(detailsContainer, 'load-quotes'); }
-            // Po zamknięciu modala usuń jego HTML z kontenera
-            let modalContainer = document.getElementById('modal-container');
-            let modalElement = modalContainer ? modalContainer.querySelector('.modal') : null;
-            if (modalElement) {
-                modalElement.addEventListener('hidden.bs.modal', function(){
-                    modalContainer.innerHTML = '';
-                }, { once: true });
-            }
-        });
 
                 // Sidebar: pokaż/ukryj ikonę niskich stanów
                 (function(){

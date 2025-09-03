@@ -31,22 +31,32 @@ def quote_create(request):
     if request.method == 'POST':
         form = QuoteForm(request.POST)
         item_formset = QuoteItemFormSet(request.POST, prefix='items')
-        
         if form.is_valid() and item_formset.is_valid():
             try:
-                # Używamy transakcji, aby zapewnić spójność danych
                 with transaction.atomic():
-                    # Najpierw zapisujemy główny obiekt wyceny
                     quote = form.save()
-                    
-                    # Przypisujemy pozycje do zapisanej wyceny
                     item_formset.instance = quote
                     item_formset.save()
-                    
-                return redirect('sales:quote_detail', pk=quote.pk)
+                # Jeśli żądanie pochodzi z HTMX, zwróć hx-redirect
+                if request.headers.get('HX-Request'):
+                    from django.urls import reverse
+                    from django.http import JsonResponse
+                    return JsonResponse({'hx-redirect': reverse('sales:quote_detail', args=[quote.pk])})
+                else:
+                    messages.success(request, "Wycena została zapisana poprawnie.")
+                    return redirect('sales:quote_detail', pk=quote.pk)
             except Exception as e:
-                # Tutaj można dodać logowanie błędu
-                print(e) # Proste logowanie do konsoli
+                print(e)
+                if request.headers.get('HX-Request'):
+                    return JsonResponse({'error': f"Wystąpił błąd podczas zapisu wyceny: {e}"}, status=400)
+                else:
+                    messages.error(request, f"Wystąpił błąd podczas zapisu wyceny: {e}")
+        else:
+            # Błędy walidacji formularza
+            if request.headers.get('HX-Request'):
+                return JsonResponse({'error': "Formularz wyceny zawiera błędy. Popraw dane i spróbuj ponownie."}, status=400)
+            else:
+                messages.error(request, "Formularz wyceny zawiera błędy. Popraw dane i spróbuj ponownie.")
     else:
         form = QuoteForm()
         item_formset = QuoteItemFormSet(prefix='items')
@@ -167,50 +177,19 @@ def order_detail(request, pk):
     return render(request, 'sales/order_detail.html', {'order': order})
 
 
+
 @login_required
 def client_quotes_view(request, client_id):
-    """
-    Widok HTMX zwracający listę wycen dla danego klienta.
-    """
-    client = get_object_or_404(Client, pk=client_id)
-    quotes = Quote.objects.filter(client=client).order_by('-created_at')
-    return render(request, 'sales/_client_quotes.html', {'client': client, 'quotes': quotes})
+    # Funkcjonalność powiązana z modułem Klienci została usunięta
+    from django.http import Http404
+    raise Http404()
 
 
 @login_required
 def quote_create_for_client_view(request, client_id):
-    client = get_object_or_404(Client, pk=client_id)
-    
-    if request.method == 'POST':
-        form = QuoteForm(request.POST)
-        item_formset = QuoteItemFormSet(request.POST, prefix='items')
-        
-        if form.is_valid() and item_formset.is_valid():
-            quote = form.save(commit=False)
-            quote.client = client
-            quote.save()
-            item_formset.instance = quote
-            item_formset.save()
-            
-            # Zwróć pustą odpowiedź z nagłówkiem, który wywoła zdarzenie w przeglądarce
-            response = HttpResponse(status=204)
-            response['HX-Trigger'] = 'quote-saved'
-            return response
-        # Jeśli formularz jest NIEPOPRAWNY, zwróć go ponownie z błędami
-        # To naprawi problem z niemożnością zapisania drugiej wyceny
-        else:
-            context = {'form': form, 'item_formset': item_formset, 'client': client}
-            return render(request, 'sales/_quote_form_modal.html', context)
-    else:
-        form = QuoteForm(initial={'client': client})
-        item_formset = QuoteItemFormSet(prefix='items')
-
-    context = {
-        'form': form,
-        'item_formset': item_formset,
-        'client': client
-    }
-    return render(request, 'sales/_quote_form_modal.html', context)
+    # Funkcjonalność powiązana z modułem Klienci została usunięta
+    from django.http import Http404
+    raise Http404()
 
 
 # --- API dla kreatora wyceny ---
