@@ -112,12 +112,11 @@ def convert_quote_to_order(request, pk):
     
     # Używamy transakcji, aby cała operacja była atomowa
     with transaction.atomic():
-        # 1. Stwórz nowy obiekt Zamówienia
+        # 1. Stwórz nowy obiekt Zamówienia – kopiujemy dane klienta tekstowe
         new_order = Order.objects.create(
-            client=quote.client,
+            client_name=getattr(quote, 'client_name', None),
             quote=quote,
-            order_date=date.today(), # Ustawiamy dzisiejszą datę
-            # Domyślnie status to 'draft' (szkic)
+            order_date=date.today(),
         )
         
         # 2. Skopiuj wszystkie pozycje z wyceny do nowego zamówienia
