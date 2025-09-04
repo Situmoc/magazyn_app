@@ -1,0 +1,36 @@
+{% extends "login_base.html" %}
+{% load form_tags %}
+{% block title %}Rejestracja{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-center align-items-center" style="min-height: 80vh; background: #e9ecef;">
+  <div class="card shadow-lg p-4" style="width: 100%; max-width: 420px; border-radius: 18px;">
+    <h1 class="mb-3 text-center" style="font-size:2rem; font-weight:600; color:#1c99b1;">Załóż konto</h1>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="token" value="{{ token }}">
+      {% if invitation %}
+        <div class="alert alert-info">Zaproszenie: {{ invitation.code }} {% if invitation.is_expired %}(wygasło){% endif %}</div>
+      {% endif %}
+      <div class="mb-3">
+        <label for="id_username" class="form-label">Nazwa użytkownika</label>
+        {{ form.username|add_class:'form-control form-control-lg rounded-3' }}
+      </div>
+      <div class="mb-3">
+        <label for="id_password1" class="form-label">Hasło</label>
+        {{ form.password1|add_class:'form-control form-control-lg rounded-3' }}
+      </div>
+      <div class="mb-3">
+        <label for="id_password2" class="form-label">Powtórz hasło</label>
+        {{ form.password2|add_class:'form-control form-control-lg rounded-3' }}
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg w-100 rounded-3" style="background:#1677ff; border:none;">Utwórz konto</button>
+      {% if form.errors %}
+        <div class="alert alert-danger mt-3">Sprawdź wprowadzone dane oraz ważność zaproszenia.</div>
+      {% endif %}
+    </form>
+    <div class="mt-3 text-center">
+      <a href="{% url 'login' %}">Masz konto? Zaloguj się</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -24,6 +24,9 @@
     {% if form.errors %}
       <div class="alert alert-danger mt-3">Błędne dane logowania.</div>
     {% endif %}
+    <div class="mt-3 text-center">
+      <a href="{% url 'register' %}">Załóż konto (posiadam zaproszenie)</a>
+    </div>
   </div>
 </div>
 {% endblock %}

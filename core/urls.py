@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.http import HttpResponseRedirect
 from django.urls import reverse
+from .auth_views import register_with_invite
 
 def root_redirect(request):
     if not request.user.is_authenticated:
@@ -35,5 +36,6 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('products/', include('products.urls', namespace='products')),
     path('accounts/', include('django.contrib.auth.urls')),
+    path('accounts/register/', register_with_invite, name='register'),
     path('dashboard/', include('dashboard.urls', namespace='dashboard')),
 ]
