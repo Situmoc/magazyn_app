@@ -189,3 +189,10 @@ COMPANY_POSTAL_CODE = os.getenv("COMPANY_POSTAL_CODE", "")
 COMPANY_CITY = os.getenv("COMPANY_CITY", "")
 COMPANY_PHONE = os.getenv("COMPANY_PHONE", "")
 COMPANY_EMAIL = os.getenv("COMPANY_EMAIL", "")
+
+# Adres bazowy aplikacji do budowania linków w e‑mailach/adminie
+SITE_URL = os.getenv("SITE_URL", "http://localhost:8000")
+
+# Minimalna konfiguracja e‑mail; nadpisz w .env odpowiednimi backendami (np. SMTP)
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@localhost")

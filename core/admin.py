@@ -1,5 +1,10 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.utils import timezone
+from django.utils.html import format_html
+from django import forms
+from django.urls import reverse
+from django.core.mail import send_mail
+from django.conf import settings
 from .models import EventLog, Invitation
 
 @admin.register(EventLog)
@@ -9,16 +14,28 @@ class EventLogAdmin(admin.ModelAdmin):
     search_fields = ('object_repr', 'details')
 
 
+class InvitationActionForm(forms.ActionForm):
+    recipient = forms.EmailField(required=False, label="Adres e‑mail odbiorcy")
+
+
 @admin.register(Invitation)
 class InvitationAdmin(admin.ModelAdmin):
     list_display = (
-        'code', 'created_by', 'created_at', 'expires_at', 'is_active', 'uses', 'max_uses', 'used_by', 'used_at'
+        'code', 'invite_link', 'created_by', 'created_at', 'expires_at', 'is_active', 'uses', 'max_uses', 'used_by', 'used_at'
     )
     list_filter = ('is_active',)
     search_fields = ('code', 'note')
     readonly_fields = ('uses', 'used_at')
 
-    actions = ["deactivate_selected", "extend_7_days"]
+    actions = ["deactivate_selected", "extend_7_days", "send_invite_email"]
+    action_form = InvitationActionForm
+
+    def invite_link(self, obj: Invitation):
+        base = getattr(settings, 'SITE_URL', '') or ''
+        path = reverse('register') + f"?token={obj.code}"
+        url = f"{base.rstrip('/')}{path}"
+        return format_html('<a href="{}" target="_blank">{}</a>', url, url)
+    invite_link.short_description = "Link"
 
     @admin.action(description="Dezaktywuj wybrane")
     def deactivate_selected(self, request, queryset):
@@ -31,3 +48,32 @@ class InvitationAdmin(admin.ModelAdmin):
             base = inv.expires_at or now
             inv.expires_at = base + timezone.timedelta(days=7)
             inv.save(update_fields=["expires_at"]) 
+
+    @admin.action(description="Wyślij link na e‑mail…")
+    def send_invite_email(self, request, queryset):
+        recipient = request.POST.get('recipient')
+        if not recipient:
+            self.message_user(request, "Podaj adres e‑mail w polu nad listą akcji.", level=messages.WARNING)
+            return
+        sent = 0
+        errors = 0
+        for inv in queryset:
+            base = getattr(settings, 'SITE_URL', '') or ''
+            path = reverse('register') + f"?token={inv.code}"
+            url = f"{base.rstrip('/')}{path}"
+            subject = "Zaproszenie do założenia konta"
+            body = (
+                "Dzień dobry,\n\n"
+                "Otrzymujesz zaproszenie do założenia konta. Skorzystaj z poniższego linku:\n"
+                f"{url}\n\n"
+                "Jeśli nie oczekiwałeś/aś tej wiadomości, zignoruj ją."
+            )
+            try:
+                send_mail(subject, body, getattr(settings, 'DEFAULT_FROM_EMAIL', None), [recipient], fail_silently=False)
+                sent += 1
+            except Exception:
+                errors += 1
+        if sent:
+            self.message_user(request, f"Wysłano {sent} wiadomości na {recipient}.", level=messages.SUCCESS)
+        if errors:
+            self.message_user(request, f"Nie udało się wysłać {errors} wiadomości. Sprawdź konfigurację e‑mail.", level=messages.ERROR)
