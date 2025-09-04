@@ -14,7 +14,7 @@ class EventLogAdmin(admin.ModelAdmin):
     search_fields = ('object_repr', 'details')
 
 
-class InvitationActionForm(forms.ActionForm):
+class InvitationActionForm(forms.Form):
     recipient = forms.EmailField(required=False, label="Adres e‑mail odbiorcy")
 
 
