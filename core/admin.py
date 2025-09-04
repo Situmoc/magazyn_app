@@ -78,3 +78,16 @@ class InvitationAdmin(admin.ModelAdmin):
             self.message_user(request, f"Wysłano {sent} wiadomości na {recipient}.", level=messages.SUCCESS)
         if errors:
             self.message_user(request, f"Nie udało się wysłać {errors} wiadomości. Sprawdź konfigurację e‑mail.", level=messages.ERROR)
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        now = timezone.now()
+        initial.setdefault('expires_at', now + timezone.timedelta(days=7))
+        initial.setdefault('max_uses', 1)
+        return initial
+
+    def get_readonly_fields(self, request, obj=None):
+        ro = list(super().get_readonly_fields(request, obj))
+        if obj:  # przy edycji nie zmieniamy kodu
+            ro.append('code')
+        return ro

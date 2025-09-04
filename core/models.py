@@ -29,7 +29,7 @@ class EventLog(models.Model):
 
 class Invitation(models.Model):
     """Zaproszenie do rejestracji użytkownika na podstawie tokenu."""
-    code = models.CharField(max_length=64, unique=True, db_index=True)
+    code = models.CharField(max_length=64, unique=True, db_index=True, help_text="Pozostaw puste, aby wygenerować automatycznie")
     created_by = models.ForeignKey(
         get_user_model(), null=True, blank=True, on_delete=models.SET_NULL, related_name="invitations_created"
     )
@@ -79,3 +79,10 @@ class Invitation(models.Model):
         if self.uses >= self.max_uses:
             self.is_active = False
         self.save(update_fields=["uses", "used_at", "used_by", "is_active"]) 
+
+    def save(self, *args, **kwargs):
+        # Auto-kod, jeśli brak
+        if not self.code:
+            # gwarancja unikalności — ewentualna kolizja powtórnie zadziała przy IntegrityError, ale token_urlsafe praktycznie eliminuje kolizje
+            self.code = self.generate_code()
+        super().save(*args, **kwargs)
