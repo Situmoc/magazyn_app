@@ -5,6 +5,7 @@ from django import forms
 from django.urls import reverse
 from django.core.mail import send_mail
 from django.conf import settings
+from django.contrib.admin.helpers import ActionForm
 from .models import EventLog, Invitation
 
 @admin.register(EventLog)
@@ -14,7 +15,7 @@ class EventLogAdmin(admin.ModelAdmin):
     search_fields = ('object_repr', 'details')
 
 
-class InvitationActionForm(forms.Form):
+class InvitationActionForm(ActionForm):
     recipient = forms.EmailField(required=False, label="Adres e‑mail odbiorcy")
 
 
