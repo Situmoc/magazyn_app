@@ -1,7 +1,10 @@
+from core.models import EventLog
 # sales/views.py
 import pdfkit
 import os
 from datetime import datetime
+import io
+from decimal import Decimal
 from datetime import date
 from django.contrib import messages
 from django.conf import settings
@@ -13,17 +16,95 @@ from django.db import transaction
 from .models import Quote, Order, OrderItem
 from products.models import Variant
 from django.http import JsonResponse
+from django.core.paginator import Paginator
 from .forms import QuoteForm, QuoteItemFormSet
 from clients.models import Client
+try:
+    from PIL import Image
+    try:
+        from PIL import ImageCms
+    except Exception:
+        ImageCms = None
+except Exception:
+    Image = None
 
 @login_required
 def quote_list(request):
-    quotes = Quote.objects.all().order_by('-created_at')
-    return render(request, 'sales/quote_list.html', {'quotes': quotes})
+    # Obsługa masowego usuwania wycen
+    if request.method == 'POST':
+        ids = request.POST.getlist('delete_ids')
+        if ids:
+            deleted = list(Quote.objects.filter(pk__in=ids))
+            Quote.objects.filter(pk__in=ids).delete()
+            for q in deleted:
+                EventLog.objects.create(
+                    user=request.user if request.user.is_authenticated else None,
+                    action='delete',
+                    object_type='Quote',
+                    object_id=str(q.pk),
+                    object_repr=str(q),
+                    details=f"Usunięto wycenę: {q}"
+                )
+            messages.success(request, f"Usunięto {len(ids)} wycen.")
+            return redirect(request.path)
+
+    client_id = request.GET.get('client')
+    sort = request.GET.get('sort', 'created_at')
+    direction = request.GET.get('dir', 'desc')
+    # Obsługa sortowania
+    allowed_sorts = {
+        'created_at': 'created_at',
+        'quote_number': 'quote_number',
+        'quote_date': 'quote_date',
+    }
+    ordering = allowed_sorts.get(sort, 'created_at')
+    if direction == 'desc':
+        ordering = f'-{ordering}'
+    quotes_qs = Quote.objects.all().order_by(ordering)
+    if client_id:
+        quotes_qs = quotes_qs.filter(client_id=client_id)
+    paginator = Paginator(quotes_qs, 20)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+    # Lista klientów do selecta (alfabetycznie)
+    clients = Client.objects.all().order_by('name')
+    selected_client = None
+    if client_id:
+        selected_client = clients.filter(pk=client_id).first()
+    context = {
+        'page_obj': page_obj,
+        'clients': clients,
+        'selected_client': selected_client,
+        'client_id': client_id,
+        'sort': sort,
+        'direction': direction,
+    }
+    return render(request, 'sales/quote_list.html', context)
+
 
 @login_required
 def quote_detail(request, pk):
     quote = get_object_or_404(Quote, pk=pk)
+    if request.headers.get('HX-Request'):
+        # Przygotuj dane do modala (jak w kreatorze)
+        items = list(quote.items.all())
+        sum_net = sum([float(getattr(item, 'line_total_net', 0)) for item in items])
+        vat_rate = 23.0
+        transport = float(getattr(quote, 'transport_cost', 0))
+        sum_gross = (sum_net + transport) * (1 + vat_rate/100)
+        modal_html = render_to_string(
+            'sales/_quote_saved_modal.html',
+            {
+                'quote': quote,
+                'items': items,
+                'sum_net': sum_net,
+                'sum_gross': sum_gross,
+                'vat_rate': vat_rate,
+                'transport': transport,
+            },
+            request=request
+        )
+        return HttpResponse(modal_html)
     return render(request, 'sales/quote_detail.html', {'quote': quote})
 
 @login_required
@@ -74,11 +155,34 @@ def quote_create(request):
                     quote.save()
                     item_formset.instance = quote
                     item_formset.save()
+                # Logowanie utworzenia wyceny
+                from core.models import EventLog
+                EventLog.objects.create(
+                    user=request.user if request.user.is_authenticated else None,
+                    action='create',
+                    object_type='Quote',
+                    object_id=str(quote.pk),
+                    object_repr=str(quote),
+                    details=f"Utworzono wycenę: {quote}"
+                )
                 # Po zapisie przekieruj do szczegółów (stabilny przepływ); PDF do pobrania z poziomu szczegółów
                 if request.headers.get('HX-Request'):
-                    from django.urls import reverse
-                    from django.http import JsonResponse
-                    return JsonResponse({'hx-redirect': reverse('quotes:quote_detail', args=[quote.pk])})
+                    # Oblicz podsumowanie wyceny do modala
+                    items = list(quote.items.all())
+                    sum_net = sum([float(getattr(item, 'line_total_net', 0)) for item in items])
+                    vat_rate = 23.0
+                    transport = float(getattr(quote, 'transport_cost', 0))
+                    sum_gross = (sum_net + transport) * (1 + vat_rate/100)
+                    modal_html = render_to_string(
+                        'sales/_quote_saved_modal.html',
+                        {
+                            'quote': quote,
+                            'items': items,
+                            'transport': transport,
+                        },
+                        request=request
+                    )
+                    return HttpResponse(modal_html)
                 messages.success(request, "Wycena została zapisana. PDF możesz pobrać ze strony szczegółów wyceny.")
                 return redirect('quotes:quote_detail', pk=quote.pk)
             except Exception as e:
@@ -86,6 +190,7 @@ def quote_create(request):
                 print("[quote_create] ERROR:", e)
                 traceback.print_exc()
                 if request.headers.get('HX-Request'):
+                # debug printy tylko w generate_quote_pdf
                     return JsonResponse({'error': f"Wystąpił błąd podczas zapisu wyceny: {e}"}, status=400)
                 else:
                     messages.error(request, f"Wystąpił błąd podczas zapisu wyceny: {e}")
@@ -134,42 +239,115 @@ def quote_create(request):
 @login_required
 def generate_quote_pdf(request, pk):
     quote = get_object_or_404(Quote, pk=pk)
-    
+
     # Ścieżka do folderu z wycenami z ustawień (konfigurowalna przez .env)
     quotes_dir = getattr(settings, 'QUOTES_DIR', os.path.join(settings.BASE_DIR, 'Wyceny'))
-    
+
     # Utwórz foldery YYYY/MM, jeśli nie istnieją
     today = datetime.today()
     year_month_dir = os.path.join(quotes_dir, today.strftime('%Y'), today.strftime('%m'))
     os.makedirs(year_month_dir, exist_ok=True)
-    
-    # Zbuduj nazwę pliku
+
+    # Zbuduj nazwę pliku PDF i ścieżkę docelową
     filename = f"Q-{today.strftime('%Y%m%d')}-{quote.pk}.pdf"
     filepath = os.path.join(year_month_dir, filename)
-    
-    # Zbuduj absolutną ścieżkę do pliku logo
-    # Używamy settings.BASE_DIR, aby mieć pewność, że ścieżka jest poprawna
+
+    # Przygotuj półprzezroczysty znak wodny (PNG z obniżoną alfą) z zachowaniem oryginalnego alfa
     logo_path = os.path.join(settings.BASE_DIR, 'static', 'img', 'logo.png')
-    
+    watermark_path = None
+    try:
+        if Image and os.path.exists(logo_path):
+            # 1) Otwórz obraz ze źródłem ICC (bez utraty informacji)
+            src = Image.open(logo_path)
+            icc = src.info.get('icc_profile')
+            # 2) Zachowaj ALFA z oryginału
+            base_rgba = src.convert('RGBA')
+            r, g, b, a_orig = base_rgba.split()
+            rgb = Image.merge('RGB', (r, g, b))
+            # 3) Konwersja profilu do sRGB wyłącznie dla kanałów RGB (ALFA zostaje nietknięta)
+            if 'ImageCms' in globals() and ImageCms is not None and icc:
+                try:
+                    import io as _io
+                    srgb = ImageCms.createProfile('sRGB')
+                    src_profile = ImageCms.ImageCmsProfile(_io.BytesIO(icc))
+                    rgb = ImageCms.profileToProfile(rgb, src_profile, srgb, outputMode='RGB')
+                except Exception:
+                    # awaryjnie zostaw RGB bez konwersji
+                    pass
+            # 4) Zredukuj krycie bazując na oryginalnym alfa (transparentne piksele pozostają transparentne)
+            r2, g2, b2 = rgb.split()
+            # Opcjonalna zmiana koloru watermarku przez ustawienie w settings: WATERMARK_COLOR = '#RRGGBB'
+            tint_hex = getattr(settings, 'WATERMARK_COLOR', None)
+            if isinstance(tint_hex, str) and len(tint_hex.lstrip('#')) in (6, 3):
+                hx = tint_hex.lstrip('#')
+                if len(hx) == 3:
+                    hx = ''.join(ch*2 for ch in hx)
+                try:
+                    cr = int(hx[0:2], 16)
+                    cg = int(hx[2:4], 16)
+                    cb = int(hx[4:6], 16)
+                    w, h = rgb.size
+                    r2 = Image.new('L', (w, h), color=cr)
+                    g2 = Image.new('L', (w, h), color=cg)
+                    b2 = Image.new('L', (w, h), color=cb)
+                except Exception:
+                    pass
+            alpha = a_orig.point(lambda p: int(p * 0.20))  # <- regulujesz siłę watermarku
+            faded = Image.merge('RGBA', (r2, g2, b2, alpha))
+            # 5) Zapisz watermark do katalogu docelowego PDF
+            watermark_filename = f"watermark_{quote.pk}.png"
+            watermark_path = os.path.join(year_month_dir, watermark_filename)
+            faded.save(watermark_path, format='PNG')
+    except Exception as e:
+        print(f"[generate_quote_pdf] watermark error: {e}")
+        watermark_path = None
+
+    # Oblicz sumy do podsumowania PDF
+    items = list(quote.items.all())
+    total_net = Decimal('0.00')
+    for it in items:
+        val = getattr(it, 'line_total_net', 0) or 0
+        try:
+            total_net += Decimal(val)
+        except Exception:
+            total_net += Decimal(str(val))
+
+    vat_rate = Decimal('23')  # domyślnie 23%
+    total_vat = (total_net * vat_rate / Decimal('100')).quantize(Decimal('0.01'))
+    total_gross = (total_net + total_vat).quantize(Decimal('0.01'))
+
     context = {
         'quote': quote,
-        'logo_path': logo_path
+        'logo_path': logo_path,
+        'watermark_path': watermark_path,
+        'total_net': total_net,
+        'vat_rate': vat_rate,
+        'total_vat': total_vat,
+        'total_gross': total_gross,
     }
-    
+
     # Renderuj szablon HTML do stringa
-    html_string = render_to_string('sales/quote_pdf_template.html', context)
-    
+    html_string = render_to_string('sales/quote_pdf_template.html', context, request=request)
+
     # Opcje dla wkhtmltopdf
     options = {
         'encoding': "UTF-8",
-        'enable-local-file-access': None # Ważne, aby pozwolić na dostęp do lokalnych plików (logo)
+        'enable-local-file-access': None  # pozwól na dostęp do lokalnych plików (logo/watermark)
     }
-    
+
     # Wygeneruj PDF z HTML i zapisz go do pliku
     pdfkit.from_string(html_string, filepath, options=options)
-    
-    # Zwróć prostą odpowiedź HTTP, informującą o sukcesie
-    return HttpResponse(f"PDF został pomyślnie wygenerowany i zapisany w: {filepath}")
+
+    # Zwróć plik PDF do pobrania/wyświetlenia w przeglądarce
+    if os.path.exists(filepath):
+        response = FileResponse(open(filepath, 'rb'), content_type='application/pdf')
+        response['Content-Disposition'] = f'inline; filename="{filename}"'
+        # Zapobiegaj cache'owaniu PDF w przeglądarce
+        response['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response['Pragma'] = 'no-cache'
+        response['Expires'] = '0'
+        return response
+    return HttpResponse("PDF nie został wygenerowany.", status=404)
 
 @login_required
 def convert_quote_to_order(request, pk):

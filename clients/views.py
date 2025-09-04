@@ -52,6 +52,15 @@ def client_create(request):
 		form = ClientForm(request.POST)
 		if form.is_valid():
 			obj = form.save()
+			from core.models import EventLog
+			EventLog.objects.create(
+				user=request.user if request.user.is_authenticated else None,
+				action='create',
+				object_type='Client',
+				object_id=str(obj.pk),
+				object_repr=str(obj),
+				details=f"Utworzono klienta: {obj}"
+			)
 			return redirect('clients:list')
 	else:
 		form = ClientForm()
@@ -77,6 +86,15 @@ def client_update(request, pk):
 def client_delete(request, pk):
 	obj = get_object_or_404(Client, pk=pk)
 	if request.method == 'POST':
+		from core.models import EventLog
+		EventLog.objects.create(
+			user=request.user if request.user.is_authenticated else None,
+			action='delete',
+			object_type='Client',
+			object_id=str(obj.pk),
+			object_repr=str(obj),
+			details=f"Usunięto klienta: {obj}"
+		)
 		obj.delete()
 		return redirect('clients:list')
 	return render(request, 'clients/client_confirm_delete.html', {'obj': obj})

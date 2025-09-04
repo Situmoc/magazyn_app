@@ -78,6 +78,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "products.context_processors.low_stock_alert",
+                "core.context_processors.company_details",
             ],
         },
     },
@@ -172,3 +173,19 @@ HISTORY_RETENTION_DAYS = int(os.getenv("HISTORY_RETENTION_DAYS", "365"))
 
 # Czy uruchamiać harmonogram zadań (APScheduler). Może być nadpisane w .env
 START_SCHEDULER = os.getenv("START_SCHEDULER", "true").lower() == "true"
+
+WATERMARK_COLOR = "#4b909f"
+
+# ========================
+# Dane firmy (dla PDF i szablonów)
+# ========================
+# Mogą być nadpisane w .env
+COMPANY_NAME = os.getenv("COMPANY_NAME", "Twoja Firma Sp. z o.o.")
+COMPANY_ADDRESS = os.getenv("COMPANY_ADDRESS", "Adres ulicy 1, 00-000 Miasto")
+COMPANY_NIP = os.getenv("COMPANY_NIP", "0000000000")
+COMPANY_CONTACT = os.getenv("COMPANY_CONTACT", "tel. 000 000 000, email@firma.pl")
+COMPANY_STREET = os.getenv("COMPANY_STREET", "")
+COMPANY_POSTAL_CODE = os.getenv("COMPANY_POSTAL_CODE", "")
+COMPANY_CITY = os.getenv("COMPANY_CITY", "")
+COMPANY_PHONE = os.getenv("COMPANY_PHONE", "")
+COMPANY_EMAIL = os.getenv("COMPANY_EMAIL", "")

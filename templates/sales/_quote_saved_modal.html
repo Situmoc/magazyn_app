@@ -1,0 +1,43 @@
+<div class="modal fade" id="quoteSavedModal" tabindex="-1" aria-labelledby="quoteSavedModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="quoteSavedModalLabel">Wycena została zapisana</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+      </div>
+      <div class="modal-body">
+        <p>Wycena <strong>#{{ quote.pk }}</strong> dla <strong>{{ quote.client_name|default:'—' }}</strong> została pomyślnie zapisana.</p>
+        <div class="mb-3">
+          <table class="table table-sm">
+            <thead>
+              <tr><th>Produkt</th><th>Ilość</th><th>Cena netto</th><th>Wartość netto</th></tr>
+            </thead>
+            <tbody>
+              {% for item in items %}
+              <tr>
+                <td>{{ item.variant.product.name }} - {{ item.variant.name }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ item.unit_price_net }} zł</td>
+                <td>{{ item.line_total_net|floatformat:2 }} zł</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="mb-2">
+          <strong>Suma netto pozycji:</strong> {{ sum_net|floatformat:2 }} zł<br>
+          <strong>VAT łączny:</strong> {{ vat_rate|floatformat:0 }}%<br>
+          <strong>Transport:</strong> {{ transport|floatformat:2 }} zł<br>
+          <strong>Razem brutto:</strong> {{ sum_gross|floatformat:2 }} zł
+        </div>
+        <div class="d-flex gap-2">
+          <a href="{% url 'quotes:generate_quote_pdf' quote.pk %}" class="btn btn-primary" target="_blank">Pobierz PDF</a>
+          <a href="{% url 'sales:convert_quote_to_order' quote.pk %}" class="btn btn-success">Przekształć w Zamówienie</a>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zamknij</button>
+      </div>
+    </div>
+  </div>
+</div>

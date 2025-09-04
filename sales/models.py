@@ -33,6 +33,7 @@ class Quote(models.Model):
     ]
     price_list = models.CharField(max_length=16, choices=PRICE_LIST_CHOICES, default='netto', verbose_name="Cennik")
     quote_date = models.DateField(auto_now_add=True, verbose_name="Data wyceny")
+    valid_until = models.DateField(null=True, blank=True, verbose_name="Ważne do")
     quote_seq = models.PositiveIntegerField(default=0, verbose_name="Kolejny numer dla klienta")
     quote_number = models.CharField(max_length=64, blank=True, null=True, db_index=True, verbose_name="Numer wyceny")
     history = HistoricalRecords()  # <-- Rejestracja historii
@@ -55,6 +56,14 @@ class Quote(models.Model):
         if not self.quote_date:
             from datetime import date
             self.quote_date = date.today()
+        # Domyślna ważność: 14 dni od daty wyceny (jeśli nie ustawiono)
+        if not self.valid_until:
+            from datetime import date, timedelta
+            base_date = self.quote_date or date.today()
+            try:
+                self.valid_until = base_date + timedelta(days=14)
+            except Exception:
+                pass
         if is_create and self.client_id:
             last_seq = Quote.objects.filter(client_id=self.client_id).aggregate(Max('quote_seq')).get('quote_seq__max') or 0
             self.quote_seq = last_seq + 1

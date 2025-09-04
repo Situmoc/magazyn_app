@@ -1,15 +1,24 @@
-# sales/forms.py
 from django import forms
 from django.forms import inlineformset_factory
 from decimal import Decimal, InvalidOperation
 from .models import Quote, QuoteItem
 from clients.models import Client
 
+
 class QuoteForm(forms.ModelForm):
-    client = forms.ModelChoiceField(queryset=Client.objects.all().order_by('name'), required=False, label='Klient (istniejący)', widget=forms.Select(attrs={'class':'form-select'}))
+    client = forms.ModelChoiceField(
+        queryset=Client.objects.all().order_by('name'),
+        required=False,
+        label='Klient (istniejący)',
+        widget=forms.Select(attrs={'class': 'form-select'})
+    )
+
     class Meta:
         model = Quote
-        fields = ['client', 'client_name', 'client_nip', 'client_address', 'client_email', 'client_phone', 'price_list', 'global_discount', 'transport_cost']
+        fields = [
+            'client', 'client_name', 'client_nip', 'client_address', 'client_email', 'client_phone',
+            'price_list', 'global_discount', 'transport_cost', 'valid_until'
+        ]
         widgets = {
             'client_name': forms.TextInput(attrs={'class': 'form-control'}),
             'client_nip': forms.TextInput(attrs={'class': 'form-control'}),
@@ -19,6 +28,7 @@ class QuoteForm(forms.ModelForm):
             'price_list': forms.Select(attrs={'class': 'form-select'}),
             'global_discount': forms.NumberInput(attrs={'class': 'form-control'}),
             'transport_cost': forms.NumberInput(attrs={'class': 'form-control'}),
+            'valid_until': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -26,10 +36,22 @@ class QuoteForm(forms.ModelForm):
         # Pola liczbowe niech będą opcjonalne w formularzu, z domyślnymi wartościami
         self.fields['global_discount'].required = False
         self.fields['transport_cost'].required = False
+        self.fields['valid_until'].required = False
         self.fields['global_discount'].initial = self.fields['global_discount'].initial or 0
         self.fields['transport_cost'].initial = self.fields['transport_cost'].initial or 0
         # Domyślny cennik
         self.fields['price_list'].initial = self.fields['price_list'].initial or 'netto'
+        # Domyślna ważność: 14 dni od daty wyceny (dla nowej instancji lub gdy brak)
+        try:
+            from datetime import date, timedelta
+            if not self.instance or not getattr(self.instance, 'pk', None):
+                base_date = date.today()
+            else:
+                base_date = getattr(self.instance, 'quote_date', None) or date.today()
+            if not self.instance or not getattr(self.instance, 'valid_until', None):
+                self.fields['valid_until'].initial = base_date + timedelta(days=14)
+        except Exception:
+            pass
 
     def clean(self):
         cleaned = super().clean()
@@ -47,6 +69,7 @@ class QuoteForm(forms.ModelForm):
                 # Zgłoś błąd przy danym polu
                 self.add_error(name, 'Wprowadź liczbę (użyj kropki jako separatora dziesiętnego).')
         return cleaned
+
 
 class QuoteItemForm(forms.ModelForm):
     class Meta:
@@ -86,13 +109,14 @@ class QuoteItemForm(forms.ModelForm):
             cleaned['unit_price_net'] = default_price
         return cleaned
 
+
 # Tworzymy "fabrykę" formsetów dla modelu QuoteItem
 # Będzie ona generować formularze dla pozycji powiązanych z jedną Wyceną
 QuoteItemFormSet = inlineformset_factory(
     Quote,          # Model nadrzędny
     QuoteItem,      # Model podrzędny
     form=QuoteItemForm,
-    fields=('variant', 'quantity', 'unit_price_net', 'vat_rate', 'discount'), # Pola do edycji
+    fields=('variant', 'quantity', 'unit_price_net', 'vat_rate', 'discount'),  # Pola do edycji
     extra=1,        # Ile pustych formularzy pokazać na start
     can_delete=True # Czy można usuwać pozycje
 )

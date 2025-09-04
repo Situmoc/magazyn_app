@@ -358,5 +358,22 @@
         updateClientMode();
 
     // (Submit handler przeniesiony do initQuoteModal)
+    // Obsługa modala po zapisie wyceny przez HTMX
+    document.body.addEventListener('htmx:afterOnLoad', function(e){
+        // Sprawdź, czy odpowiedź zawiera modal (id="quoteSavedModal")
+        if (!e.detail || !e.detail.xhr || !e.detail.xhr.responseText) return;
+        if (e.detail.xhr.responseText.includes('id="quoteSavedModal"')){
+            var container = document.getElementById('quote-modal-container');
+            if (container){
+                container.innerHTML = e.detail.xhr.responseText;
+                // Otwórz modal Bootstrap
+                var modalEl = document.getElementById('quoteSavedModal');
+                if (modalEl && window.bootstrap){
+                    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                    modal.show();
+                }
+            }
+        }
+    });
     })();
 </script>

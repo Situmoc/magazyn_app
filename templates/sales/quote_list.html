@@ -8,19 +8,137 @@
     <a href="{% url 'quotes:quote_create' %}" class="btn btn-primary">Stwórz nową wycenę</a>
 </div>
 
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <select name="client" class="form-select">
+            <option value="">— Wszyscy klienci —</option>
+            {% for c in clients %}
+                <option value="{{ c.id }}" {% if client_id and c.id|stringformat:'s' == client_id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select name="sort" class="form-select">
+            <option value="created_at" {% if sort == 'created_at' %}selected{% endif %}>Data utworzenia</option>
+            <option value="quote_date" {% if sort == 'quote_date' %}selected{% endif %}>Data wyceny</option>
+            <option value="quote_number" {% if sort == 'quote_number' %}selected{% endif %}>Numer wyceny</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="dir" class="form-select">
+            <option value="desc" {% if direction == 'desc' %}selected{% endif %}>Malejąco</option>
+            <option value="asc" {% if direction == 'asc' %}selected{% endif %}>Rosnąco</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-outline-primary">Filtruj</button>
+    </div>
+</form>
+
 <div class="card">
     <div class="card-body">
-        <ul class="list-group list-group-flush">
-            {% for quote in quotes %}
-                <li class="list-group-item">
-                    <a href="{% url 'quotes:quote_detail' quote.pk %}">
-                        Wycena #{{ quote.pk }} dla {{ quote.client_name|default:"—" }} (z dnia: {{ quote.created_at|date:"Y-m-d" }})
-                    </a>
-                </li>
-            {% empty %}
-                <li class="list-group-item text-center">Brak wycen.</li>
-            {% endfor %}
-        </ul>
+        <form method="post" id="quote-delete-form">
+            {% csrf_token %}
+            <ul class="list-group list-group-flush">
+                {% for quote in page_obj.object_list %}
+                    <li class="list-group-item d-flex align-items-center">
+                        <input type="checkbox" name="delete_ids" value="{{ quote.pk }}" class="form-check-input me-2">
+                        <a href="#"
+                           hx-get="{% url 'quotes:quote_detail' quote.pk %}"
+                           hx-target="#quote-modal-container"
+                           hx-swap="innerHTML"
+                           data-bs-toggle="modal"
+                           data-bs-target="#quoteSavedModal"
+                        >
+                            Wycena #{{ quote.pk }} dla {{ quote.client_name|default:"—" }} (z dnia: {{ quote.created_at|date:"Y-m-d" }})
+                        </a>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-center">Brak wycen.</li>
+                {% endfor %}
+            </ul>
+            <div class="mt-3 d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary" id="select-all">Zaznacz wszystkie</button>
+                <button type="button" class="btn btn-danger" id="delete-selected" data-bs-toggle="modal" data-bs-target="#confirmDeleteModal">Usuń zaznaczone</button>
+<!-- Modal Bootstrap do potwierdzenia usuwania -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="confirmDeleteModalLabel">Potwierdź usunięcie wycen</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <div class="modal-body">
+                Czy na pewno chcesz usunąć zaznaczone wyceny?<br>
+                <span class="text-danger">Tej operacji nie można cofnąć.</span>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <button type="button" class="btn btn-danger" id="confirm-delete-btn">Usuń</button>
+            </div>
+        </div>
     </div>
 </div>
+            </div>
+        </form>
+        <nav class="mt-3">
+            <ul class="pagination">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if client_id %}&client={{ client_id }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if direction %}&dir={{ direction }}{% endif %}">Poprzednia</a>
+                </li>
+                {% endif %}
+                <li class="page-item disabled"><span class="page-link">Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</span></li>
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if client_id %}&client={{ client_id }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if direction %}&dir={{ direction }}{% endif %}">Następna</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+
+    <!-- Kontener na modal z podsumowaniem wyceny -->
+    <div id="quote-modal-container"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('select-all').addEventListener('click', function(){
+    document.querySelectorAll('input[name="delete_ids"]').forEach(cb => cb.checked = true);
+});
+
+// Przechwytuj kliknięcie przycisku "Usuń zaznaczone" i pokaż modal tylko jeśli coś zaznaczono
+document.getElementById('delete-selected').addEventListener('click', function(e){
+    const checked = document.querySelectorAll('input[name="delete_ids"]:checked');
+    var modal = new bootstrap.Modal(document.getElementById('confirmDeleteModal'));
+    if(checked.length === 0){
+        document.querySelector('#confirmDeleteModal .modal-body').innerHTML = '<span class="text-danger">Zaznacz przynajmniej jedną wycenę do usunięcia.</span>';
+        document.getElementById('confirm-delete-btn').style.display = 'none';
+        modal.show();
+        return;
+    }
+    // Przywróć treść modala i pokaż przycisk
+    document.querySelector('#confirmDeleteModal .modal-body').innerHTML = 'Czy na pewno chcesz usunąć zaznaczone wyceny?<br><span class="text-danger">Tej operacji nie można cofnąć.</span>';
+    document.getElementById('confirm-delete-btn').style.display = '';
+    modal.show();
+});
+
+// Resetuj modal po zamknięciu (przywróć treść i przycisk) – rejestruj event tylko raz!
+document.getElementById('confirmDeleteModal').addEventListener('hidden.bs.modal', function(){
+    document.querySelector('#confirmDeleteModal .modal-body').innerHTML = 'Czy na pewno chcesz usunąć zaznaczone wyceny?<br><span class="text-danger">Tej operacji nie można cofnąć.</span>';
+    document.getElementById('confirm-delete-btn').style.display = '';
+    // Usuwanie backdropa i resetowanie stylu body
+    document.body.classList.remove('modal-open');
+    document.body.style.overflow = '';
+    document.body.style.paddingRight = '';
+    document.querySelectorAll('.modal-backdrop').forEach(function(el){ el.parentNode.removeChild(el); });
+});
+
+// Obsługa kliknięcia "Usuń" w modalu
+document.getElementById('confirm-delete-btn').addEventListener('click', function(){
+    document.getElementById('quote-delete-form').submit();
+});
+</script>
 {% endblock %}

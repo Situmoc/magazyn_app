@@ -105,6 +105,10 @@
                                     <label class="mb-0">Koszt transportu</label>
                                     <div style="width: 120px;">{{ form.transport_cost|add_class:"form-control form-control-sm text-end" }}</div>
                                 </div>
+                                <div class="d-flex align-items-center justify-content-between small mb-1">
+                                    <label class="mb-0">Ważne do</label>
+                                    <div style="width: 160px;">{{ form.valid_until|add_class:"form-control form-control-sm" }}</div>
+                                </div>
                                 <div class="d-flex justify-content-between small mb-1">
                                     <span>VAT łączny</span>
                                     <strong><span id="sum-vat">0.00</span> zł</strong>
