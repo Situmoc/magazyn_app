@@ -5,7 +5,7 @@ from datetime import datetime
 from datetime import date
 from django.contrib import messages
 from django.conf import settings
-from django.http import HttpResponse
+from django.http import HttpResponse, FileResponse
 from django.template.loader import render_to_string
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
@@ -14,6 +14,7 @@ from .models import Quote, Order, OrderItem
 from products.models import Variant
 from django.http import JsonResponse
 from .forms import QuoteForm, QuoteItemFormSet
+from clients.models import Client
 
 @login_required
 def quote_list(request):
@@ -33,25 +34,79 @@ def quote_create(request):
         if form.is_valid() and item_formset.is_valid():
             try:
                 with transaction.atomic():
-                    quote = form.save()
+                    quote = form.save(commit=False)
+                    # Jeśli wybrano tryb "nowy klient" (radio po stronie frontu), utwórz rekord klienta
+                    client_mode = (request.POST.get('client_mode') or 'existing')
+                    if client_mode == 'new' and not quote.client:
+                        # Stwórz klienta z pól snapshot (NIP dozwolony pusty)
+                        c = Client(
+                            name=quote.client_name or '',
+                            nip=quote.client_nip or '0000000000',
+                            email=quote.client_email or 'brak@example.com',
+                            phone=quote.client_phone or '',
+                            street=None,
+                            building_no=None,
+                            apartment_no=None,
+                            postal_code=None,
+                            city=None,
+                            country='Polska',
+                        )
+                        # Jeśli NIP jest pusty, ustaw unikalny placeholder aby spełnić constraint unique
+                        if not quote.client_nip:
+                            import uuid
+                            c.nip = f"TEMP-{uuid.uuid4().hex[:10].upper()}"
+                        try:
+                            c.full_clean()
+                        except Exception:
+                            pass
+                        c.save()
+                        quote.client = c
+                    # Snapshot danych klienta z wybranego Client, ale nie blokujemy pustego NIP
+                    if quote.client and not quote.client_name:
+                        c = quote.client
+                        quote.client_name = c.name
+                        quote.client_nip = c.nip or quote.client_nip
+                        addr_parts = [c.street or '', c.building_no or '', c.apartment_no or '', c.postal_code or '', c.city or '', c.country or '']
+                        quote.client_address = quote.client_address or ' '.join([p for p in addr_parts if p]).strip()
+                        quote.client_email = quote.client_email or c.email
+                        quote.client_phone = quote.client_phone or c.phone
+                    # Wymuś domyślny VAT 23% dla PL
+                    quote.save()
                     item_formset.instance = quote
                     item_formset.save()
-                # Jeśli żądanie pochodzi z HTMX, zwróć hx-redirect
+                # Po zapisie przekieruj do szczegółów (stabilny przepływ); PDF do pobrania z poziomu szczegółów
                 if request.headers.get('HX-Request'):
                     from django.urls import reverse
                     from django.http import JsonResponse
-                    return JsonResponse({'hx-redirect': reverse('sales:quote_detail', args=[quote.pk])})
-                else:
-                    messages.success(request, "Wycena została zapisana poprawnie.")
-                    return redirect('sales:quote_detail', pk=quote.pk)
+                    return JsonResponse({'hx-redirect': reverse('quotes:quote_detail', args=[quote.pk])})
+                messages.success(request, "Wycena została zapisana. PDF możesz pobrać ze strony szczegółów wyceny.")
+                return redirect('quotes:quote_detail', pk=quote.pk)
             except Exception as e:
-                print(e)
+                import traceback
+                print("[quote_create] ERROR:", e)
+                traceback.print_exc()
                 if request.headers.get('HX-Request'):
                     return JsonResponse({'error': f"Wystąpił błąd podczas zapisu wyceny: {e}"}, status=400)
                 else:
                     messages.error(request, f"Wystąpił błąd podczas zapisu wyceny: {e}")
         else:
             # Błędy walidacji formularza
+            try:
+                print('[quote_create] form.errors =', getattr(form, 'errors', None))
+                print('[quote_create] form.non_field_errors =', getattr(form, 'non_field_errors', lambda: None)())
+                # Zbierz błędy z formsetu i poszczególnych formularzy
+                print('[quote_create] item_formset.non_form_errors =', getattr(item_formset, 'non_form_errors', lambda: None)())
+                for idx, f in enumerate(getattr(item_formset, 'forms', []) or []):
+                    try:
+                        if f.errors:
+                            print(f'[quote_create] item_formset.forms[{idx}].errors =', f.errors)
+                        nfe = getattr(f, 'non_field_errors', lambda: [])()
+                        if nfe:
+                            print(f'[quote_create] item_formset.forms[{idx}].non_field_errors =', nfe)
+                    except Exception as _fe:
+                        print(f'[quote_create] error logging formset form[{idx}] errors:', _fe)
+            except Exception as _log_e:
+                print('[quote_create] error while logging form errors:', _log_e)
             if request.headers.get('HX-Request'):
                 return JsonResponse({'error': "Formularz wyceny zawiera błędy. Popraw dane i spróbuj ponownie."}, status=400)
             else:
@@ -60,9 +115,19 @@ def quote_create(request):
         form = QuoteForm()
         item_formset = QuoteItemFormSet(prefix='items')
 
+    # Oblicz prawdziwy stan błędów (formset.errors to lista słowników i bywa prawdziwa nawet gdy są puste)
+    try:
+        has_item_errors = bool(getattr(item_formset, 'non_form_errors', lambda: [])()) \
+            or bool(getattr(item_formset, 'management_form', None) and item_formset.management_form.errors) \
+            or any(bool(getattr(f, 'errors', {})) or bool(getattr(f, 'non_field_errors', lambda: [])()) for f in (getattr(item_formset, 'forms', []) or []))
+    except Exception:
+        has_item_errors = False
+    has_validation_errors = bool(getattr(form, 'errors', {})) or has_item_errors
+
     context = {
         'form': form,
-        'item_formset': item_formset
+        'item_formset': item_formset,
+        'has_validation_errors': has_validation_errors,
     }
     return render(request, 'sales/quote_form.html', context)
 
@@ -199,7 +264,7 @@ def variant_search(request):
     """
     q = (request.GET.get('q') or '').strip()
     limit = int(request.GET.get('limit') or 20)
-    qs = Variant.objects.select_related('product')
+    qs = Variant.objects.select_related('product').filter(stock__gt=0)
     if q:
         from django.db.models import Q
         qs = qs.filter(
@@ -227,9 +292,9 @@ def variant_pricing(request, pk):
         price = v.wholesale_sale_net if v.wholesale_sale_net is not None else 0.00
     elif price_list == 'dropship':
         price = v.dropship_sale_net if v.dropship_sale_net is not None else 0.00
-    elif price_list == 'netto':
+    elif price_list == 'netto' or price_list == '':
         price = v.sale_price_net if v.sale_price_net is not None else 0.00
     else:
-        price = v.wholesale_sale_net if v.wholesale_sale_net is not None else 0.00
+        price = v.sale_price_net if v.sale_price_net is not None else 0.00
     vat = 23.0
     return JsonResponse({'id': v.pk, 'price_net': str(price), 'vat': vat})

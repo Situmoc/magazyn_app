@@ -14,7 +14,7 @@
             const addSelectedBtn = form.querySelector('#add-selected');
             const resultsBox = form.querySelector('#search-results');
             const priceListGroup = form.querySelector('#price-list-group');
-            let currentPriceList = 'wholesale';
+            let currentPriceList = 'netto';
 
         function fmt(n){ return (Number(n||0).toFixed(2)); }
         function num(v){
@@ -80,16 +80,15 @@
             const globalFactor = (1 - (globalDisc/100));
             let sumVat = 0;
             container.querySelectorAll('tr.quote-form-row').forEach(tr => {
-                console.debug('recalcSummary: iteruję wiersz', tr.outerHTML);
                 const qtyEl = tr.querySelector('[name$="-quantity"]');
                 if (!qtyEl) return; // pomiń wiersze bez pola ilości
                 const del = tr.querySelector('[name$="-DELETE"]');
                 if (del && del.checked) return;
                 const qty = num(qtyEl.value !== undefined ? qtyEl.value : '0');
                 const price = getPrice(tr);
-                const discEl = tr.querySelector('[name$="-discount"]');
+                const discEl = tr.querySelector('[name$="-discount"]') || (tr.nextElementSibling && tr.nextElementSibling.querySelector('[name$="-discount"]'));
                 const disc = discEl ? num(discEl.value) : 0;
-                const vatEl = tr.querySelector('[name$="-vat_rate"]');
+                const vatEl = tr.querySelector('[name$="-vat_rate"]') || (tr.nextElementSibling && tr.nextElementSibling.querySelector('[name$="-vat_rate"]'));
                 const vat = vatEl ? num(vatEl.value) : 0;
                 const netAfterLineDisc = qty * price * (1 - (disc/100));
                 const netAfterGlobal = netAfterLineDisc * globalFactor;
@@ -106,9 +105,13 @@
             // domyślne wartości
             const priceEl = tr.querySelector('[name$="-unit_price_net"]');
             const qtyEl = tr.querySelector('[name$="-quantity"]');
-            if (qtyEl && !qtyEl.value) qtyEl.value = '1';
+            // ilość ustaw na 1 tylko jeśli wybrano wariant; inaczej pozostaw puste (formset nie uzna wiersza za zmieniony)
+            const selForQty = tr.querySelector('select[name$="-variant"]');
+            if (qtyEl && !qtyEl.value && selForQty && selForQty.value) qtyEl.value = '1';
+            // Ustaw VAT 23 tylko, jeśli wybrano wariant; inaczej pozostaw puste, aby wiersz był traktowany jako pusty
             const vatEl = tr.querySelector('[name$="-vat_rate"]');
-            if (vatEl && !vatEl.value) vatEl.value = '23';
+            const selForVat = tr.querySelector('select[name$="-variant"]');
+            if (vatEl && !vatEl.value && selForVat && selForVat.value) vatEl.value = '23';
             const priceSpan = tr.querySelector('.unit-price-display');
             if (priceEl && priceSpan){ priceSpan.textContent = fmt(num(priceEl.value||0)); }
             tr.addEventListener('input', function(e){
@@ -138,7 +141,8 @@
                         const priceSpan = tr.querySelector('.unit-price-display');
                         if (priceInput) priceInput.value = data.price_net;
                         if (priceSpan) priceSpan.textContent = fmt(data.price_net);
-                        tr.querySelector('[name$="-vat_rate"]').value = data.vat;
+                        const vatTarget = tr.querySelector('[name$="-vat_rate"]') || (tr.nextElementSibling && tr.nextElementSibling.querySelector('[name$="-vat_rate"]'));
+                        if (vatTarget) vatTarget.value = data.vat;
                     }catch(_){ }
                     recalcSummary();
                 });
@@ -159,14 +163,15 @@
 
         addRowBtn.addEventListener('click', function(){
             const idx = parseInt(totalFormsInput.value);
-            const html = template.innerHTML.replace(/__prefix__/g, idx);
-            const temp = document.createElement('tbody');
-            temp.innerHTML = html;
-            const first = temp.firstElementChild; // .quote-form-row
+            if (!template) return;
+            const frag = document.createElement('tbody');
+            // Używamy template.content, aby skopiować oba <tr>
+            frag.innerHTML = template.innerHTML.replace(/__prefix__/g, idx);
+            const first = frag.firstElementChild; // .quote-form-row
             const second = first ? first.nextElementSibling : null; // .quote-form-row-details
             if (first) container.appendChild(first);
             if (second) container.appendChild(second);
-            totalFormsInput.value = idx + 1;
+            totalFormsInput.value = String(idx + 1);
             if (first) wireRow(first);
             recalcSummary();
         });
@@ -215,17 +220,17 @@
                 if (sel && !sel.value){ tr = r; break; }
             }
             if (!tr){
-        const idx = parseInt(totalFormsInput.value);
-        const html = template.innerHTML.replace(/__prefix__/g, idx);
-        const temp = document.createElement('tbody');
-        temp.innerHTML = html;
-        const first = temp.firstElementChild;
-        const second = first ? first.nextElementSibling : null;
-        if (first) container.appendChild(first);
-        if (second) container.appendChild(second);
-        totalFormsInput.value = idx + 1;
-        if (first) wireRow(first);
-        tr = first;
+                const idx = parseInt(totalFormsInput.value);
+                if (!template) return;
+                const frag = document.createElement('tbody');
+                frag.innerHTML = template.innerHTML.replace(/__prefix__/g, idx);
+                const first = frag.firstElementChild;
+                const second = first ? first.nextElementSibling : null;
+                if (first) container.appendChild(first);
+                if (second) container.appendChild(second);
+                totalFormsInput.value = String(idx + 1);
+                if (first) wireRow(first);
+                tr = first;
             }
             // domyślna ilość 1
             const qtyEl = tr.querySelector('[name$="-quantity"]');
@@ -253,7 +258,8 @@
                 const priceSpan = tr.querySelector('.unit-price-display');
         if (priceInput) priceInput.value = data.price_net;
         if (priceSpan) priceSpan.textContent = fmt(data.price_net);
-                tr.querySelector('[name$="-vat_rate"]').value = data.vat;
+                const vatTarget = tr.querySelector('[name$="-vat_rate"]') || (tr.nextElementSibling && tr.nextElementSibling.querySelector('[name$="-vat_rate"]'));
+                if (vatTarget) vatTarget.value = data.vat;
                 const priceEl = tr.querySelector('[name$="-unit_price_net"]');
                 if (priceEl){ priceEl.readOnly = true; priceEl.setAttribute('tabindex','-1'); }
             }catch(_){ }
@@ -281,14 +287,14 @@
                 });
 
             // przeliczenie na start i readonly dla istniejących
-            container.querySelectorAll('tr.quote-form-row [name$="-unit_price_net"]').forEach(el => { el.readOnly = true; el.setAttribute('tabindex','-1'); });
+            container.querySelectorAll('tr.quote-form-row [name$="-unit_price_net"]').forEach(el => { try{ el.readOnly = true; el.setAttribute('tabindex','-1'); }catch(_){ } });
             recalcSummary();
 
         // reaguj na globalne pola
         form.querySelector('[name="global_discount"]').addEventListener('input', recalcSummary);
         form.querySelector('[name="transport_cost"]').addEventListener('input', recalcSummary);
 
-            // wybór cennika – aktualizuj ceny wszystkich pozycji
+        // wybór cennika – aktualizuj ceny wszystkich pozycji
             if (priceListGroup){
                 priceListGroup.addEventListener('change', async function(e){
                     const selected = form.querySelector('input[name="price_list"]:checked');
@@ -313,8 +319,44 @@
                     recalcSummary();
                 });
             }
+
+            // Przed wysłaniem formularza oznacz puste wiersze do usunięcia (DELETE), zamiast modyfikować ich pola
+            form.addEventListener('submit', function(){
+                container.querySelectorAll('tr.quote-form-row').forEach(tr => {
+                    const sel = tr.querySelector('select[name$="-variant"]');
+                    if (sel && sel.value) return; // tylko wiersze bez wybranego wariantu
+                    const del = tr.querySelector('[name$="-DELETE"]');
+                    if (del) del.checked = true;
+                });
+            });
         };
         // auto-init jeśli formularz już jest w DOM (np. przy pełnym renderze)
         window.initQuoteModal(document);
+
+        // Tryb klienta: przełączanie widoków istniejący/nowy
+        const modeExisting = document.getElementById('client-mode-existing');
+        const modeNew = document.getElementById('client-mode-new');
+        const secExisting = document.getElementById('client-existing-section');
+        const secNew = document.getElementById('client-new-section');
+        function updateClientMode(){
+            const isNew = modeNew && modeNew.checked;
+            if (secExisting) secExisting.classList.toggle('d-none', !!isNew);
+            if (secNew) secNew.classList.toggle('d-none', !isNew);
+            const clientSelect = document.querySelector('[name="client"]');
+            if (isNew){
+                // Tryb nowy: wyzeruj wybór istniejącego klienta
+                if (clientSelect) clientSelect.value = '';
+            } else {
+                // Tryb istniejący: wyczyść pola nowego klienta
+                ['client_name','client_nip','client_address','client_email','client_phone'].forEach(n=>{
+                    const el = document.querySelector(`[name="${n}"]`);
+                    if (el) el.value = '';
+                });
+            }
+        }
+        [modeExisting, modeNew].forEach(el=>{ if (el) el.addEventListener('change', updateClientMode); });
+        updateClientMode();
+
+    // (Submit handler przeniesiony do initQuoteModal)
     })();
 </script>

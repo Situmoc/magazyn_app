@@ -29,6 +29,9 @@ urlpatterns = [
     path('', root_redirect, name='root'),
     path('clients/', include('clients.urls', namespace='clients')),
     path('sales/', include('sales.urls', namespace='sales')),
+    path('quotes/', include('sales.quotes_urls', namespace='quotes')),
+    # Alias dla zamówień: czytelny /orders/ obok dotychczasowego /sales/orders/
+    path('orders/', include('sales.orders_urls', namespace='orders')),
     path('admin/', admin.site.urls),
     path('products/', include('products.urls', namespace='products')),
     path('accounts/', include('django.contrib.auth.urls')),

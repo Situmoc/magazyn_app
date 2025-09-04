@@ -5,7 +5,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1>Wyceny</h1>
-    <a href="{% url 'sales:quote_create' %}" class="btn btn-primary">Stwórz nową wycenę</a>
+    <a href="{% url 'quotes:quote_create' %}" class="btn btn-primary">Stwórz nową wycenę</a>
 </div>
 
 <div class="card">
@@ -13,7 +13,7 @@
         <ul class="list-group list-group-flush">
             {% for quote in quotes %}
                 <li class="list-group-item">
-                    <a href="{% url 'sales:quote_detail' quote.pk %}">
+                    <a href="{% url 'quotes:quote_detail' quote.pk %}">
                         Wycena #{{ quote.pk }} dla {{ quote.client_name|default:"—" }} (z dnia: {{ quote.created_at|date:"Y-m-d" }})
                     </a>
                 </li>
