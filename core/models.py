@@ -29,7 +29,7 @@ class EventLog(models.Model):
 
 class Invitation(models.Model):
     """Zaproszenie do rejestracji użytkownika na podstawie tokenu."""
-    code = models.CharField(max_length=64, unique=True, db_index=True, help_text="Pozostaw puste, aby wygenerować automatycznie")
+    code = models.CharField(max_length=64, unique=True, db_index=True, blank=True, help_text="Pozostaw puste, aby wygenerować automatycznie")
     created_by = models.ForeignKey(
         get_user_model(), null=True, blank=True, on_delete=models.SET_NULL, related_name="invitations_created"
     )

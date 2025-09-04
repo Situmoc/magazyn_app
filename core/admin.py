@@ -21,6 +21,17 @@ class InvitationActionForm(ActionForm):
 
 @admin.register(Invitation)
 class InvitationAdmin(admin.ModelAdmin):
+    class InvitationAdminForm(forms.ModelForm):
+        class Meta:
+            model = Invitation
+            fields = '__all__'
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            # Pole opcjonalne – jeśli puste, zostanie wygenerowane automatycznie w save()
+            self.fields['code'].required = False
+            self.fields['code'].widget.attrs.setdefault('placeholder', 'pozostaw puste – wygeneruje się samo')
+
     list_display = (
         'code', 'invite_link', 'created_by', 'created_at', 'expires_at', 'is_active', 'uses', 'max_uses', 'used_by', 'used_at'
     )
@@ -30,6 +41,7 @@ class InvitationAdmin(admin.ModelAdmin):
 
     actions = ["deactivate_selected", "extend_7_days", "send_invite_email"]
     action_form = InvitationActionForm
+    form = InvitationAdminForm
 
     def invite_link(self, obj: Invitation):
         base = getattr(settings, 'SITE_URL', '') or ''
@@ -84,6 +96,7 @@ class InvitationAdmin(admin.ModelAdmin):
         now = timezone.now()
         initial.setdefault('expires_at', now + timezone.timedelta(days=7))
         initial.setdefault('max_uses', 1)
+        initial.setdefault('code', Invitation.generate_code())
         return initial
 
     def get_readonly_fields(self, request, obj=None):
