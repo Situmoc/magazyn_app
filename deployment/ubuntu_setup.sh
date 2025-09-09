@@ -10,11 +10,13 @@ echo "=== Instalacja TWP Magazyn App na Ubuntu Server LTS ==="
 
 # Zmienne konfiguracyjne
 APP_NAME="magazyn_app"
-APP_USER="twp"
+
+APP_USER="situ-twp"
 APP_DIR="/var/www/magazyn_app"
 DOMAIN="yourdomain.com"  # Zmień na właściwą domenę
-DB_NAME="magazyn_app_prod"
-DB_USER="magazyn_user"
+DB_NAME="twp_db"
+DB_USER="situ_db"
+DB_PASSWORD="Situmoc8909!"
 
 # Kolory dla output
 RED='\033[0;31m'

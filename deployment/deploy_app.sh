@@ -9,7 +9,7 @@ set -e
 
 # Zmienne
 APP_NAME="magazyn_app"
-APP_USER="twp"
+APP_USER="situ-twp"
 APP_DIR="/var/www/magazyn_app"
 REPO_URL="https://github.com/yourusername/twp-magazyn-app.git"  # Zmień na właściwy URL
 
@@ -196,7 +196,7 @@ print_status "Konfiguracja backupów..."
 sudo -u $APP_USER $APP_DIR/venv/bin/python manage.py dumpdata > $APP_DIR/backups/initial_data_$(date +%Y%m%d_%H%M%S).json
 
 # Backup bazy danych
-sudo -u postgres pg_dump magazyn_app_prod | gzip > $APP_DIR/backups/initial_db_$(date +%Y%m%d_%H%M%S).sql.gz
+sudo -u postgres pg_dump twp_db | gzip > $APP_DIR/backups/initial_db_$(date +%Y%m%d_%H%M%S).sql.gz
 
 chown -R $APP_USER:$APP_USER $APP_DIR/backups
 
@@ -277,6 +277,6 @@ echo "- Restart aplikacji: sudo systemctl restart magazyn_app"
 echo "- Logi aplikacji: sudo journalctl -u magazyn_app -f"
 echo "- Logi Nginx: sudo tail -f /var/log/nginx/magazyn_app_*.log"
 echo "- Status: sudo systemctl status magazyn_app"
-echo "- Shell Django: sudo -u twp /var/www/magazyn_app/venv/bin/python /var/www/magazyn_app/app/manage.py shell"
+echo "- Shell Django: sudo -u situ-twp /var/www/magazyn_app/venv/bin/python /var/www/magazyn_app/app/manage.py shell"
 
 print_status "Aplikacja powinna być dostępna na: http://$(hostname -I | awk '{print $1}')/"

@@ -7,7 +7,7 @@
 set -e
 
 APP_DIR="/var/www/magazyn_app"
-APP_USER="twp"
+APP_USER="situ-twp"
 BACKUP_DIR="$APP_DIR/backups"
 
 # Kolory
@@ -44,7 +44,7 @@ print_status "Tworzenie backupu przed aktualizacją..."
 BACKUP_TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 
 # Backup bazy danych
-sudo -u postgres pg_dump magazyn_app_prod | gzip > "$BACKUP_DIR/pre_update_db_$BACKUP_TIMESTAMP.sql.gz"
+sudo -u postgres pg_dump twp_db | gzip > "$BACKUP_DIR/pre_update_db_$BACKUP_TIMESTAMP.sql.gz"
 
 # Backup kodu aplikacji
 tar -czf "$BACKUP_DIR/pre_update_code_$BACKUP_TIMESTAMP.tar.gz" -C "$APP_DIR" app
@@ -114,7 +114,7 @@ if sudo -u $APP_USER $APP_DIR/venv/bin/python manage.py showmigrations | grep -q
     print_status "Wykryto nowe migracje, wykonuję..."
     
     # Backup przed migracjami
-    sudo -u postgres pg_dump magazyn_app_prod | gzip > "$BACKUP_DIR/pre_migration_$BACKUP_TIMESTAMP.sql.gz"
+    sudo -u postgres pg_dump twp_db | gzip > "$BACKUP_DIR/pre_migration_$BACKUP_TIMESTAMP.sql.gz"
     
     # Wykonaj migracje
     sudo -u $APP_USER $APP_DIR/venv/bin/python manage.py migrate
@@ -262,9 +262,10 @@ mv app app_broken_$(date +%Y%m%d_%H%M%S)
 tar -xzf "$BACKUP_DIR/pre_update_code_$TIMESTAMP.tar.gz"
 
 # Przywróć bazę danych
-sudo -u postgres dropdb magazyn_app_prod
-sudo -u postgres createdb magazyn_app_prod -O magazyn_user
+sudo -u postgres dropdb twp_db
+sudo -u postgres createdb twp_db -O situ_db
 zcat "$BACKUP_DIR/pre_update_db_$TIMESTAMP.sql.gz" | sudo -u postgres psql magazyn_app_prod
+zcat "$BACKUP_DIR/pre_update_db_$TIMESTAMP.sql.gz" | sudo -u postgres psql twp_db
 
 # Przywróć static files
 if [ -f "$BACKUP_DIR/pre_update_static_$TIMESTAMP.tar.gz" ]; then
