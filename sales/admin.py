@@ -1,6 +1,6 @@
 from django.contrib import admin
 from simple_history.admin import SimpleHistoryAdmin
-from .models import Quote, QuoteItem, Order, OrderItem
+from .models import Quote, QuoteItem
 
 class QuoteItemInline(admin.TabularInline):
     model = QuoteItem
@@ -12,15 +12,3 @@ class QuoteAdmin(SimpleHistoryAdmin):
     inlines = [QuoteItemInline]
 
 admin.site.register(QuoteItem, SimpleHistoryAdmin)
-
-class OrderItemInline(admin.TabularInline):
-    model = OrderItem
-    extra = 0
-
-@admin.register(Order)
-class OrderAdmin(SimpleHistoryAdmin):
-    list_display = ('id', 'client_name', 'status', 'created_at', 'order_date')
-    list_filter = ('status',) # Dodajemy filtr po statusie
-    inlines = [OrderItemInline]
-
-admin.site.register(OrderItem, SimpleHistoryAdmin)

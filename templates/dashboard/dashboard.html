@@ -9,7 +9,7 @@
 <div class="row">
     <div class="col">
         <div class="card text-center mb-3">
-            <div class="card-header">Przychód (dziś)</div>
+            <div class="card-header">Wartość wycen (dziś)</div>
             <div class="card-body">
                 <h3 class="card-title">{{ revenue_today|floatformat:2 }} zł</h3>
             </div>
@@ -17,7 +17,7 @@
     </div>
     <div class="col">
         <div class="card text-center mb-3">
-            <div class="card-header">Przychód (ten tydzień)</div>
+            <div class="card-header">Wartość wycen (ten tydzień)</div>
             <div class="card-body">
                 <h3 class="card-title">{{ revenue_week|floatformat:2 }} zł</h3>
             </div>
@@ -25,7 +25,7 @@
     </div>
     <div class="col">
         <div class="card text-center mb-3">
-            <div class="card-header">Przychód (ten miesiąc)</div>
+            <div class="card-header">Wartość wycen (ten miesiąc)</div>
             <div class="card-body">
                 <h3 class="card-title">{{ revenue_month|floatformat:2 }} zł</h3>
             </div>
@@ -33,24 +33,24 @@
     </div>
     <div class="col">
         <div class="card text-center mb-3">
-            <div class="card-header">Nowe zamówienia (dziś)</div>
+            <div class="card-header">Nowe wyceny (dziś)</div>
             <div class="card-body">
-                <h3 class="card-title">{{ new_orders_count }}</h3>
+                <h3 class="card-title">{{ new_quotes_count }}</h3>
             </div>
         </div>
     </div>
     <div class="col">
         <div class="card text-center mb-3">
-            <div class="card-header">Średnia wartość zam. (miesiąc)</div>
+            <div class="card-header">Średnia wartość wyceny (miesiąc)</div>
             <div class="card-body">
-                <h3 class="card-title">{{ avg_order_value|floatformat:2 }} zł</h3>
+                <h3 class="card-title">{{ avg_quote_value|floatformat:2 }} zł</h3>
             </div>
         </div>
     </div>
 </div>
 
 <div class="card mb-3">
-    <div class="card-header">Przychód w ostatnich 7 dniach</div>
+    <div class="card-header">Wartość wycen w ostatnich 7 dniach</div>
     <div class="card-body">
         <!-- Płótno dla naszego wykresu -->
         <canvas id="revenueChart"></canvas>
@@ -63,7 +63,7 @@
             <div class="card-header">Top 5 produktów (miesiąc)</div>
             <ul class="list-group list-group-flush">
                 {% for product in top_products %}
-                    <li class="list-group-item">{{ product.product.name }} - {{ product.name }} (sprzedano: {{ product.total_sold }})</li>
+                    <li class="list-group-item">{{ product.product.name }} - {{ product.name }} (w wycenach: {{ product.total_quoted }})</li>
                 {% empty %}
                     <li class="list-group-item">Brak danych</li>
                 {% endfor %}
@@ -87,17 +87,36 @@
 
 
 {% block scripts %}
-<!-- Skrypt do generowania wykresu musi znaleźć się w bloku 'scripts' -->
+<!-- Ukryte elementy z danymi -->
+<div id="chartData" style="display: none;">
+    <span id="chartLabels">{{ chart_labels|safe }}</span>
+    <span id="chartValues">{{ chart_data|safe }}</span>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+    // Odczytaj dane z elementów HTML i sparsuj
+    const labelsElement = document.getElementById('chartLabels').textContent;
+    const valuesElement = document.getElementById('chartValues').textContent;
+    
+    let chartLabels, chartData;
+    try {
+        chartLabels = JSON.parse(labelsElement);
+        chartData = JSON.parse(valuesElement);
+    } catch (e) {
+        console.error('Błąd parsowania danych wykresu:', e);
+        chartLabels = [];
+        chartData = [];
+    }
+
     const ctx = document.getElementById('revenueChart').getContext('2d');
     const revenueChart = new Chart(ctx, {
         type: 'bar',
         data: {
-            labels: {{ chart_labels|safe }},
+            labels: chartLabels,
             datasets: [{
-                label: 'Przychód (zł)',
-                data: {{ chart_data|safe }},
+                label: 'Wartość wycen (zł)',
+                data: chartData,
                 backgroundColor: 'rgba(0, 128, 128, 0.5)',
                 borderColor: 'rgba(0, 128, 128, 1)',
                 borderWidth: 1

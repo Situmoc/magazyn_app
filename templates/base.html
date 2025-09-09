@@ -86,12 +86,6 @@
             </li>
             
             <li>
-                <!-- Przechodzimy przez alias /orders/ (namespace 'orders'), zachowując aktywację po fragmencie 'order' -->
-                <a href="{% url 'orders:order_list' %}" class="nav-link {% if 'order' in request.resolver_match.url_name %}active{% else %}text-dark{% endif %}">
-                    Zamówienia
-                </a>
-            </li>
-            <li>
                 <a href="{% url 'quotes:quote_list' %}" class="nav-link {% if 'quote' in request.resolver_match.url_name %}active{% else %}text-dark{% endif %}">
                     Wyceny
                 </a>

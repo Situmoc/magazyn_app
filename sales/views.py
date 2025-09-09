@@ -1,24 +1,25 @@
-from core.models import EventLog
 # sales/views.py
-import pdfkit
-import os
-from datetime import datetime
 import io
+import os
+import pdfkit
+from datetime import datetime, date
 from decimal import Decimal
-from datetime import date
-from django.contrib import messages
+
 from django.conf import settings
-from django.http import HttpResponse, FileResponse
-from django.template.loader import render_to_string
-from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
-from .models import Quote, Order, OrderItem
-from products.models import Variant
-from django.http import JsonResponse
 from django.core.paginator import Paginator
-from .forms import QuoteForm, QuoteItemFormSet
+from django.db import transaction
+from django.http import HttpResponse, FileResponse, JsonResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.template.loader import render_to_string
+
+from core.models import EventLog
 from clients.models import Client
+from products.models import Variant
+from .forms import QuoteForm, QuoteItemFormSet
+from .models import Quote
+
 try:
     from PIL import Image
     try:
@@ -60,7 +61,8 @@ def quote_list(request):
     ordering = allowed_sorts.get(sort, 'created_at')
     if direction == 'desc':
         ordering = f'-{ordering}'
-    quotes_qs = Quote.objects.all().order_by(ordering)
+    # OPTYMALIZACJA: dodane select_related dla klienta
+    quotes_qs = Quote.objects.select_related('client').all().order_by(ordering)
     if client_id:
         quotes_qs = quotes_qs.filter(client_id=client_id)
     paginator = Paginator(quotes_qs, 20)
@@ -348,75 +350,6 @@ def generate_quote_pdf(request, pk):
         response['Expires'] = '0'
         return response
     return HttpResponse("PDF nie został wygenerowany.", status=404)
-
-@login_required
-def convert_quote_to_order(request, pk):
-    quote = get_object_or_404(Quote, pk=pk)
-    
-    # Używamy transakcji, aby cała operacja była atomowa
-    with transaction.atomic():
-        # 1. Stwórz nowy obiekt Zamówienia – kopiujemy dane klienta tekstowe
-        new_order = Order.objects.create(
-            client_name=getattr(quote, 'client_name', None),
-            quote=quote,
-            order_date=date.today(),
-        )
-        
-        # 2. Skopiuj wszystkie pozycje z wyceny do nowego zamówienia
-        for item in quote.items.all():
-            OrderItem.objects.create(
-                order=new_order,
-                variant=item.variant,
-                quantity=item.quantity,
-                unit_price_net=item.unit_price_net,
-                vat_rate=item.vat_rate
-            )
-    
-    # 3. Przekieruj użytkownika do szczegółów nowego zamówienia
-    return redirect('sales:order_detail', pk=new_order.pk)
-
-@login_required
-def order_list(request):
-    orders = Order.objects.all().order_by('-created_at')
-    return render(request, 'sales/order_list.html', {'orders': orders})
-
-@login_required
-def order_detail(request, pk):
-    order = get_object_or_404(Order, pk=pk)
-    
-    if request.method == 'POST':
-        new_status = request.POST.get('status')
-        if new_status in [choice[0] for choice in Order.STATUS_CHOICES]:
-            old_status = order.status
-            order.status = new_status
-            
-            # --- KLUCZOWA LOGIKA RUCHÓW MAGAZYNOWYCH ---
-            # Zdejmujemy ze stanu TYLKO RAZ, gdy status zmienia się NA "w produkcji"
-            # z wcześniejszego statusu (np. szkic lub potwierdzone).
-            if new_status == 'in_production' and old_status != 'in_production':
-                try:
-                    with transaction.atomic():
-                        for item in order.items.all():
-                            variant = item.variant
-                            if variant.stock < item.quantity:
-                                # Jeśli brakuje towaru, rzucamy błąd, a transakcja zostanie cofnięta
-                                raise Exception(f"Niewystarczający stan magazynowy dla {variant.name}. Brakuje {item.quantity - variant.stock} szt.")
-                            
-                            variant.stock -= item.quantity
-                            variant.save()
-                    
-                    order.save()
-                    messages.success(request, f"Status zmieniony. Stany magazynowe zostały zaktualizowane.")
-                except Exception as e:
-                    messages.error(request, f"Błąd: {e}")
-            else:
-                order.save()
-                messages.success(request, "Status został zmieniony.")
-
-            return redirect('sales:order_detail', pk=order.pk)
-
-    return render(request, 'sales/order_detail.html', {'order': order})
-
 
 
 @login_required

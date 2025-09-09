@@ -32,7 +32,6 @@
         </div>
         <div class="d-flex gap-2">
           <a href="{% url 'quotes:generate_quote_pdf' quote.pk %}" class="btn btn-primary" target="_blank">Pobierz PDF</a>
-          <a href="{% url 'sales:convert_quote_to_order' quote.pk %}" class="btn btn-success">Przekształć w Zamówienie</a>
         </div>
       </div>
       <div class="modal-footer">

@@ -4,10 +4,6 @@
     Generuj PDF
 </a>
 
-<a href="{% url 'sales:convert_quote_to_order' quote.pk %}" style="padding: 10px; background-color: #28a745; color: white; text-decoration: none; margin-left: 10px;">
-    Przekształć w Zamówienie
-</a>
-
 <p><strong>Klient:</strong> {{ quote.client_name|default:"—" }}</p>
 <p><strong>Data:</strong> {{ quote.created_at|date:"Y-m-d" }}</p>
 

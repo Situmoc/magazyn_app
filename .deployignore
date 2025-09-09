@@ -1,0 +1,81 @@
+# Pliki i foldery do wykluczenia z archiwum produkcyjnego
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environment
+.venv/
+venv/
+ENV/
+env/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Development files
+.env
+*.sqlite3
+*.db
+twp_test.db
+
+# Logs
+logs/
+*.log
+
+# Media uploads (jeśli są)
+media/
+
+# Static files collected (będą regenerowane)
+staticfiles/
+
+# Cache
+*.cache
+.pytest_cache/
+
+# Backup files
+backups/
+*.sql
+*.gz
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+tmp/
+
+# Node modules (jeśli są)
+node_modules/
+
+# Coverage reports
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# Documentation builds
+docs/_build/

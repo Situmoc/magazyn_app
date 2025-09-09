@@ -8,6 +8,7 @@ class EventLog(models.Model):
         ('create', 'Utworzenie'),
         ('delete', 'Usunięcie'),
         ('update', 'Edycja'),
+        ('stock_change', 'Zmiana stanu magazynowego'),
         ('other', 'Inne'),
     ]
     timestamp = models.DateTimeField(auto_now_add=True)

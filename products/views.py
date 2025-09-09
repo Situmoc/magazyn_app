@@ -1,18 +1,23 @@
 # products/views.py
 import csv
-import io # Służy do traktowania danych z pamięci jak pliku
+import io  # Służy do traktowania danych z pamięci jak pliku
+import json
 import os
 from decimal import Decimal, InvalidOperation
 
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db import transaction
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db import transaction, IntegrityError
+from django.db.models import Sum, Q, IntegerField, Case, When, Value, Prefetch
+from django.db.models.functions import Cast, Coalesce
 from django.http import JsonResponse, HttpResponse
+from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_POST
+from core.models import EventLog
 
-from .models import Product, Variant
 from .forms import VariantForm, ProductForm
+from .models import Product, Variant
 
 # Funkcja pomocnicza do czyszczenia wartości liczbowych
 def _clean_decimal(value_str):
@@ -106,15 +111,10 @@ def import_csv_view(request):
 
 # products/views.py
 # ... (na górze zostają importy i poprzednie funkcje) ...
-from django.db.models import Q # Potrzebne do złożonych zapytań (wyszukiwarka)
 
 
 @login_required
 def variant_list_view(request):
-    from django.core.paginator import Paginator
-    from django.db.models import Sum, Q, IntegerField, Case, When, Value
-    from django.db.models.functions import Cast, Coalesce
-
     q = request.GET.get('q', '').strip()
     # sortowanie: GET > cookie > domyślne
     sort = request.GET.get('sort') or request.COOKIES.get('list_sort', 'name')
@@ -144,11 +144,11 @@ def variant_list_view(request):
     first = order_fields[0]
     if direction == 'desc':
         first = f'-{first}'
-    qs = qs.order_by(first, *order_fields[1:])
+    # OPTYMALIZACJA: dodane prefetch_related dla wariantów
+    qs = qs.prefetch_related('variants').order_by(first, *order_fields[1:])
 
     # Niski stan: jeśli jakikolwiek wariant danego produktu ma < 10
     # Lista wariantów poniżej progu (<10) w przefiltrowanym zbiorze produktów
-    from django.db.models import Prefetch
     low_variants = Variant.objects.filter(stock__lt=10, product__in=qs).select_related('product')
     low_stock_count = low_variants.count()
     low_stock_items = [
@@ -203,8 +203,22 @@ def inventory_management_view(request):
                 variant_id = key.split('_', 1)[1]
                 try:
                     v = Variant.objects.get(pk=variant_id)
-                    v.stock = max(0, int(str(value).strip() or 0))
+                    old_stock = v.stock
+                    new_stock = max(0, int(str(value).strip() or 0))
+                    v.stock = new_stock
                     v.save(update_fields=['stock'])
+                    
+                    # LOGOWANIE ZMIANY STANU
+                    if old_stock != new_stock:
+                        EventLog.objects.create(
+                            user=request.user if request.user.is_authenticated else None,
+                            action='stock_change',
+                            object_type='Variant',
+                            object_id=str(v.pk),
+                            object_repr=f"{v.product.name} - {v.name}",
+                            details=f"Stan magazynowy zmieniony z {old_stock} na {new_stock}"
+                        )
+                    
                     updated += 1
                 except (Variant.DoesNotExist, ValueError):
                     continue
@@ -212,7 +226,6 @@ def inventory_management_view(request):
                 # Obsługa produktów bez wariantów – tworzymy/aktualizujemy wariant domyślny
                 try:
                     pid = int(key.split('_', 2)[2])
-                    from django.db import IntegrityError
                     product = Product.objects.get(pk=pid)
                     qty = max(0, int(str(value).strip() or 0))
                     default_vid = f'DEFAULT-{product.pk}'
@@ -226,8 +239,22 @@ def inventory_management_view(request):
                             'gtin_ean': '',
                         }
                     )
-                    v.stock = qty
+                    old_stock = v.stock
+                    new_stock = qty
+                    v.stock = new_stock
                     v.save(update_fields=['stock'])
+                    
+                    # LOGOWANIE ZMIANY STANU
+                    if old_stock != new_stock:
+                        EventLog.objects.create(
+                            user=request.user if request.user.is_authenticated else None,
+                            action='stock_change',
+                            object_type='Product',
+                            object_id=str(product.pk),
+                            object_repr=f"{product.name}",
+                            details=f"Stan magazynowy zmieniony z {old_stock} na {new_stock} (wariant domyślny)"
+                        )
+                    
                     updated += 1
                 except (Product.DoesNotExist, ValueError):
                     continue
@@ -236,10 +263,6 @@ def inventory_management_view(request):
         return redirect('products:inventory_management')
 
     # GET: lista jak w katalogu, ale bez panelu szczegółów
-    from django.core.paginator import Paginator
-    from django.db.models import Sum, Q, IntegerField, Case, When, Value
-    from django.db.models.functions import Cast, Coalesce
-
     q = request.GET.get('q', '').strip()
     # sortowanie: GET > cookie > domyślne
     sort = request.GET.get('sort') or request.COOKIES.get('list_sort', 'name')
@@ -271,8 +294,6 @@ def inventory_management_view(request):
 
     # Niski stan: jeśli jakikolwiek wariant danego produktu ma < 10
     # Lista wariantów poniżej progu (<10) w przefiltrowanym zbiorze produktów (nie tylko na bieżącej stronie)
-    from django.db.models import Prefetch
-    import json
     low_variants = Variant.objects.filter(stock__lt=10, product__in=qs).select_related('product')
     low_stock_count = low_variants.count()
     low_stock_items = [
@@ -313,7 +334,6 @@ def inventory_management_view(request):
 
 @login_required
 def product_variants_view(request, product_id):
-    from django.db.models import Sum
     product = Product.objects.filter(pk=product_id).annotate(total_stock=Sum('variants__stock')).first()
     variants = Variant.objects.filter(product_id=product_id)
     context = {
@@ -324,7 +344,6 @@ def product_variants_view(request, product_id):
 
 @login_required
 def product_row_view(request, pk):
-    from django.db.models import Sum
     product = (
         Product.objects
         .filter(pk=pk)
@@ -336,7 +355,6 @@ def product_row_view(request, pk):
 @login_required
 def inventory_product_variants_view(request, product_id):
     """Wiersze wariantów dla widoku stanów magazynowych (z polami input)."""
-    from django.db.models import Sum
     product = Product.objects.filter(pk=product_id).annotate(total_stock=Sum('variants__stock')).first()
     variants = Variant.objects.filter(product_id=product_id)
     context = { 'product': product, 'variants': variants }
@@ -344,7 +362,6 @@ def inventory_product_variants_view(request, product_id):
 
 @login_required
 def inventory_product_row_view(request, pk):
-    from django.db.models import Sum
     product = (
         Product.objects
         .filter(pk=pk)
@@ -365,11 +382,22 @@ def inventory_variant_stock_update_view(request, pk):
         return JsonResponse({'ok': False, 'error': 'invalid_value'}, status=400)
 
     # Zapis tylko gdy zmieniono, ale i tak bezpiecznie ustawiamy i zapisujemy
+    old_stock = variant.stock
     variant.stock = val
     variant.save(update_fields=['stock'])
+    
+    # LOGOWANIE ZMIANY STANU
+    if old_stock != val:
+        EventLog.objects.create(
+            user=request.user if request.user.is_authenticated else None,
+            action='update',
+            object_type='Variant Stock',
+            object_id=str(variant.pk),
+            object_repr=f"{variant.product.name} - {variant.name}",
+            details=f"Stan magazynowy zmieniony z {old_stock} na {val} (AJAX)"
+        )
 
     # Zwróć aktualną sumę dla produktu, by ewentualnie zsynchronizować header po stronie klienta
-    from django.db.models import Sum
     total = Variant.objects.filter(product_id=variant.product_id).aggregate(s=Sum('stock'))['s'] or 0
     return JsonResponse({'ok': True, 'variant_id': variant.pk, 'stock': val, 'product_id': variant.product_id, 'total_stock': total})
 
@@ -395,10 +423,21 @@ def inventory_product_stock_update_view(request, pk):
             'gtin_ean': '',
         }
     )
+    old_stock = v.stock
     v.stock = val
     v.save(update_fields=['stock'])
+    
+    # LOGOWANIE ZMIANY STANU
+    if old_stock != val:
+        EventLog.objects.create(
+            user=request.user if request.user.is_authenticated else None,
+            action='update',
+            object_type='Product Stock',
+            object_id=str(product.pk),
+            object_repr=f"{product.name}",
+            details=f"Stan magazynowy zmieniony z {old_stock} na {val} (AJAX, wariant domyślny)"
+        )
 
-    from django.db.models import Sum
     total = Variant.objects.filter(product_id=product.pk).aggregate(s=Sum('stock'))['s'] or 0
     return JsonResponse({'ok': True, 'product_id': product.pk, 'stock': val, 'total_stock': total})
 
